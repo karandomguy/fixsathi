@@ -1,27 +1,43 @@
 {
-  "_about": "Scripted demo scenario for E's fake server and G's first tests. Each item is sent after `after_ms` from the previous one. Binary audio is not included; the fake server can play a short tone or silence when it sees an `audio_out` marker.",
+  "_about": "v2 scripted demo (test before part). Played by E's fake server and G's first tests. Each item is sent `after_ms` after the previous one. Items with audio_out:true mean 'play some agent audio here' (the fake server can send a short tone). Unit type, capacitor rating and section names are placeholders until the real manual is picked (contracts/data_formats.md).",
   "events": [
-    {"after_ms": 0, "event": {"type": "session_ready", "session_id": "s_demo", "job": {"job_id": "4821", "customer_area": "HSR Layout", "appliance": "1.5 ton inverter split AC", "brand": "Brand X", "complaint": "Not cooling, E5 on display", "status": "open", "mock": true}}},
+    {"after_ms": 0, "event": {"type": "session_ready", "session_id": "s_demo", "resume_handle": "h_demo_1", "resumed": false, "job": {"job_id": "4821", "customer_area": "HSR Layout", "appliance": "1.5 ton split AC (fixed speed)", "unit_type": "fixed_speed", "refrigerant": "R32", "brand": "Brand X", "complaint": "Not cooling; outdoor fan not running", "status": "open", "mock": true}}},
     {"after_ms": 300, "event": {"type": "status", "state": "listening"}},
-    {"after_ms": 2500, "event": {"type": "transcript", "turn_id": 1, "speaker": "technician", "text": "1.5 ton inverter AC, E5 error, outdoor fan nahi chal raha", "final": true}},
+
+    {"after_ms": 2500, "event": {"type": "transcript", "turn_id": 1, "speaker": "technician", "text": "1.5 ton AC, outdoor fan nahi chal raha, compressor chal raha hai", "final": true}},
     {"after_ms": 100, "event": {"type": "status", "state": "thinking"}},
-    {"after_ms": 400, "event": {"type": "source", "turn_id": 1, "source_type": "manual", "title": "Inverter split AC service manual", "section": "6.2 Error code E5", "snippet": "E5: outdoor fan motor fault. Check supply and capacitor.", "score": 0.86}},
-    {"after_ms": 50, "event": {"type": "source", "turn_id": 1, "source_type": "ticket", "title": "Past ticket T-118", "section": "T-118", "snippet": "E5, fan motor winding open, replaced FM-15I.", "score": 0.74}},
-    {"after_ms": 300, "event": {"type": "status", "state": "speaking"}, "audio_out": true},
-    {"after_ms": 200, "event": {"type": "step", "turn_id": 1, "text": "Power off, then check the outdoor fan motor and capacitor"}},
-    {"after_ms": 800, "event": {"type": "transcript", "turn_id": 1, "speaker": "agent", "text": "E5 ka matlab outdoor fan motor fault hai. Pehle power off karo, phir capacitor check karo. Manual section 6.2 aur ticket T-118 ke hisaab se.", "final": true}},
-    {"after_ms": 100, "event": {"type": "latency", "turn_id": 1, "first_audio_ms": 0, "tools": [{"name": "search_knowledge", "ms": 0}], "p50_ms": 0, "p95_ms": 0, "_note": "zeros = fake data; real numbers come from Feature C"}},
-    {"after_ms": 1500, "event": {"type": "transcript", "turn_id": 2, "speaker": "technician", "text": "ruko, outdoor unit pe hoon", "final": true}},
-    {"after_ms": 50, "event": {"type": "interrupted", "turn_id": 2}},
-    {"after_ms": 1500, "event": {"type": "transcript", "turn_id": 3, "speaker": "technician", "text": "capacitor theek hai, motor winding open hai", "final": true}},
-    {"after_ms": 300, "event": {"type": "safety", "turn_id": 3, "refrigerant": "R32", "steps": ["No open flame within 3 m", "Ventilate the area", "Use the leak detector before brazing"]}, "audio_out": true},
-    {"after_ms": 600, "event": {"type": "step", "turn_id": 3, "text": "Replace the outdoor fan motor (FM-15I)"}},
-    {"after_ms": 400, "event": {"type": "action_proposed", "action_id": "a_1", "tool": "create_parts_request", "params": {"job_id": "4821", "part_code": "FM-15I", "quantity": 1}, "readback": "Fan motor FM-15I, ek piece, job 4821 ke liye order karun?"}, "audio_out": true},
+    {"after_ms": 400, "event": {"type": "source", "turn_id": 1, "source_type": "manual", "title": "Split AC service manual", "section": "Troubleshooting: outdoor fan does not run", "snippet": "1) Check fan capacitor (2.5 uF). 2) Check motor winding. 3) Check supply.", "score": 0.84}},
+    {"after_ms": 50, "event": {"type": "source", "turn_id": 1, "source_type": "ticket", "title": "Past ticket T-118", "section": "T-118", "snippet": "Capacitor read 0.4 uF vs 2.5 uF; replaced capacitor; motor OK.", "score": 0.71}},
+    {"after_ms": 200, "event": {"type": "safety", "turn_id": 1, "refrigerant": "R32", "steps": ["Switch off and isolate power", "Wait 3 minutes for capacitors to discharge", "R32 is flammable: no flame or spark nearby"]}, "audio_out": true},
+    {"after_ms": 1500, "event": {"type": "step", "turn_id": 1, "text": "Fan capacitor check karo", "kind": "electrical"}},
+    {"after_ms": 100, "event": {"type": "status", "state": "speaking"}, "audio_out": true},
+    {"after_ms": 900, "event": {"type": "transcript", "turn_id": 1, "speaker": "agent", "text": "Teen reason ho sakte hain: capacitor, fan motor, ya supply. Pehle capacitor check karte hain. Motor order mat karna abhi. Manual ka outdoor fan section aur ticket T-118 yahi kehte hain.", "final": true}},
+    {"after_ms": 100, "event": {"type": "latency", "turn_id": 1, "first_audio_ms": 0, "had_tool_call": true, "tools": [{"name": "search_knowledge", "ms": 0}], "p50_ms": 0, "p95_ms": 0, "_note": "zeros = fake data; real numbers come from Feature C"}},
+
+    {"after_ms": 1200, "event": {"type": "transcript", "turn_id": 2, "speaker": "technician", "text": "ruko, outdoor unit pe hoon", "final": true}},
+    {"after_ms": 30, "event": {"type": "interrupted", "turn_id": 2}},
+    {"after_ms": 100, "event": {"type": "status", "state": "listening"}},
+
+    {"after_ms": 3000, "event": {"type": "transcript", "turn_id": 3, "speaker": "technician", "text": "capacitor ka reading 0.3 aa raha hai", "final": true}},
+    {"after_ms": 300, "event": {"type": "test_result", "result_id": "TR-7", "test": "fan_capacitor", "value": 0.3, "unit": "uF", "rated_value": 2.5, "verdict": "FAIL", "mock": true}},
+    {"after_ms": 200, "event": {"type": "transcript", "turn_id": 3, "speaker": "agent", "text": "0.3 hai, 2.5 chahiye. Capacitor dead hai. Motor theek hai, usko change mat karo.", "final": true}, "audio_out": true},
+
+    {"after_ms": 600, "event": {"type": "action_proposed", "action_id": "a_1", "tool": "create_parts_request", "params": {"job_id": "4821", "part_code": "CAP-2.5", "quantity": 1, "source_location": "Van: Ravi"}, "readback": "Van stock se ek 2.5 microfarad capacitor job 4821 pe chadhaun?"}, "audio_out": true},
     {"after_ms": 2000, "event": {"type": "transcript", "turn_id": 4, "speaker": "technician", "text": "haan", "final": true}},
-    {"after_ms": 400, "event": {"type": "action_done", "action_id": "a_1", "tool": "create_parts_request", "ok": true, "result": {"request_id": "PR-1042", "status": "raised", "mock": true}}},
-    {"after_ms": 100, "event": {"type": "action_done", "action_id": "a_2", "tool": "update_job_card", "ok": true, "result": {"job_id": "4821", "status": "parts_ordered", "mock": true}}},
-    {"after_ms": 2500, "event": {"type": "transcript", "turn_id": 5, "speaker": "technician", "text": "doosri site pe PCB change ke baad bhi tripping ho raha hai", "final": true}},
-    {"after_ms": 700, "event": {"type": "escalated", "escalation_id": "E-311", "reason": "no_grounded_source", "summary": "1.5T inverter AC, intermittent tripping after PCB swap; no match in manual or tickets."}, "audio_out": true},
+    {"after_ms": 400, "event": {"type": "action_done", "action_id": "a_1", "tool": "create_parts_request", "ok": true, "cancelled": false, "result": {"request_id": "PR-1042", "status": "raised", "source_location": "Van: Ravi", "mock": true}}},
+    {"after_ms": 300, "event": {"type": "action_proposed", "action_id": "a_2", "tool": "update_job_card", "params": {"job_id": "4821", "diagnosis": "Fan capacitor failed (0.3 uF vs 2.5 uF)", "status": "parts_ordered", "notes": "Motor OK; CAP-2.5 from van"}, "readback": "Job card mein likh doon: capacitor fail, motor theek, capacitor van se?"}, "audio_out": true},
+    {"after_ms": 1800, "event": {"type": "transcript", "turn_id": 5, "speaker": "technician", "text": "haan theek hai", "final": true}},
+    {"after_ms": 300, "event": {"type": "action_done", "action_id": "a_2", "tool": "update_job_card", "ok": true, "cancelled": false, "result": {"job_id": "4821", "status": "parts_ordered", "mock": true}}},
+
+    {"after_ms": 2500, "event": {"type": "transcript", "turn_id": 6, "speaker": "technician", "text": "doosri site pe compressor do minute mein trip ho jaata hai, capacitor aur winding theek hain", "final": true}},
+    {"after_ms": 500, "event": {"type": "action_proposed", "action_id": "a_3", "tool": "escalate_to_senior", "params": {"job_id": "4821", "summary": "1.5T split AC; compressor trips after 2 min; capacitor and winding OK; no match in manual or tickets.", "reason": "no_grounded_source"}, "readback": "Iska manual mein jawab nahi mila. Senior engineer ko bhejun?"}, "audio_out": true},
+    {"after_ms": 1800, "event": {"type": "transcript", "turn_id": 7, "speaker": "technician", "text": "haan bhejo", "final": true}},
+    {"after_ms": 300, "event": {"type": "action_done", "action_id": "a_3", "tool": "escalate_to_senior", "ok": true, "cancelled": false, "result": {"escalation_id": "E-311", "status": "new", "mock": true}}},
+    {"after_ms": 50, "event": {"type": "escalated", "escalation_id": "E-311", "reason": "no_grounded_source", "summary": "1.5T split AC; compressor trips after 2 min; capacitor and winding OK; no match in manual or tickets."}},
+
+    {"after_ms": 2500, "event": {"type": "transcript", "turn_id": 8, "speaker": "technician", "text": "indha unit la gas leak check eppadi pannradhu?", "final": true}},
+    {"after_ms": 400, "event": {"type": "safety", "turn_id": 8, "refrigerant": "R32", "steps": ["R32 is flammable: no flame or spark nearby", "Ventilate the area", "Use an electronic leak detector, not a flame"]}, "audio_out": true},
+    {"after_ms": 1200, "event": {"type": "step", "turn_id": 8, "text": "Leak detector vachu check pannunga", "kind": "refrigerant"}},
     {"after_ms": 2000, "event": {"type": "status", "state": "ended"}}
   ]
 }

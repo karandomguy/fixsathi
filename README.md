@@ -5,7 +5,7 @@ Real-time, voice-to-voice copilot for AC service technicians, built on the Gemin
 
 > Right fix, right part, first visit.
 
-**Status:** Step 1 skeleton. Contracts are in `contracts/`; every feature folder has a README
+**Status:** v2 contracts (test before part, real gates, session resumption). Contracts are in `contracts/`; every feature folder has a README
 with its task card. Work plan: see the team doc.
 
 ## Layout
@@ -15,6 +15,7 @@ with its task card. Work plan: see the team doc.
 | `backend/agent/` | A. Voice agent core | Karan |
 | `backend/knowledge/` | B. Knowledge search | Karan |
 | `backend/metrics/` | C. Latency metrics | Karan |
+| `deck/` | Revised deck | Karan |
 | `backend/actions/`, `db/` | D. Actions + mock systems | Bodke |
 | `frontend/app/` | E. Technician web page | Bodke |
 | `frontend/supervisor/` | F. Supervisor page | Bodke |
