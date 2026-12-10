@@ -1,0 +1,15 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+dist/
+.DS_Store
+*.log
+# credentials
+*.json.key
+service-account*.json
+# large raw audio before trimming
+eval/questions/raw/
+*.zip
