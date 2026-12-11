@@ -40,7 +40,7 @@ STEP_KINDS = {"check", "electrical", "refrigerant"}
 VERDICTS = {"PASS", "FAIL"}
 CANCEL_REASONS = {"technician_said_no", "timeout", "unclear_twice", "interrupted", "superseded"}
 ESCALATION_REASONS = {"no_grounded_source", "asked_twice", "unclear_audio", "technician_request"}
-LANGUAGE_HINTS = {"hi-IN", "ta-IN", "en-IN"}
+LANGUAGE_HINTS = {"hi-IN", "en-IN"}
 
 
 def missing_keys(event: dict) -> list[str]:

@@ -7,7 +7,7 @@ task card names, and any contract file it points to.
 ## What we are building
 FixSathi is a real-time, voice-to-voice copilot for AC service technicians in India. A
 technician at a customer's home, hands busy, in traffic noise, speaks in Hinglish or
-Tanglish through a Bluetooth earphone. FixSathi:
+English through a Bluetooth earphone. FixSathi:
 1. understands the symptom ("1.5 ton AC, outdoor fan nahi chal raha, compressor chal raha hai"),
 2. finds the cause in English service manuals, bulletins and past tickets and names the source,
 3. **guides the diagnosis one test at a time** (cheapest and safest first, in the manual's

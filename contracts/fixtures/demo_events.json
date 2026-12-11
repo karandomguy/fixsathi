@@ -35,9 +35,9 @@
     {"after_ms": 300, "event": {"type": "action_done", "action_id": "a_3", "tool": "escalate_to_senior", "ok": true, "cancelled": false, "result": {"escalation_id": "E-311", "status": "new", "mock": true}}},
     {"after_ms": 50, "event": {"type": "escalated", "escalation_id": "E-311", "reason": "no_grounded_source", "summary": "1.5T split AC; compressor trips after 2 min; capacitor and winding OK; no match in manual or tickets."}},
 
-    {"after_ms": 2500, "event": {"type": "transcript", "turn_id": 8, "speaker": "technician", "text": "indha unit la gas leak check eppadi pannradhu?", "final": true}},
+    {"after_ms": 2500, "event": {"type": "transcript", "turn_id": 8, "speaker": "technician", "text": "is unit mein gas leak kaise check karun?", "final": true}},
     {"after_ms": 400, "event": {"type": "safety", "turn_id": 8, "refrigerant": "R32", "steps": ["R32 is flammable: no flame or spark nearby", "Ventilate the area", "Use an electronic leak detector, not a flame"]}, "audio_out": true},
-    {"after_ms": 1200, "event": {"type": "step", "turn_id": 8, "text": "Leak detector vachu check pannunga", "kind": "refrigerant"}},
+    {"after_ms": 1200, "event": {"type": "step", "turn_id": 8, "text": "Leak detector se check karo", "kind": "refrigerant"}},
     {"after_ms": 2000, "event": {"type": "status", "state": "ended"}}
   ]
 }

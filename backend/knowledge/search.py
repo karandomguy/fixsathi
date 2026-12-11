@@ -51,7 +51,7 @@ def _group(source_type: str, title: str, section: str) -> str:
 KEYWORD_WEIGHT = 0.06   # tuned offline on the real vectors: stable 0.04-0.12 (scripts/dump_vectors.py)
 CANDIDATES = 60
 STOP = set("a an the is are and or of to in on for with but at by it this that hai hain ka ki ke ko se me "
-           "mein par nahi na kya aur bhi raha rahi rahe ho tha jo pe la le irukku aana illa".split())
+           "mein par nahi na kya aur bhi raha rahi rahe ho tha jo pe".split())
 _corpus: dict = {}
 
 
@@ -130,7 +130,7 @@ def _pick(ranked: list, top_k: int) -> list:
 
 
 def search_knowledge(query: str, top_k: int = 3, url: str | None = None) -> SearchResult:
-    """Search manuals, bulletins and past tickets. Works for Hinglish/Tanglish queries."""
+    """Search manuals, bulletins and past tickets. Works for Hinglish queries."""
     import numpy as np
     top_k = max(1, min(int(top_k or 3), 10))
     import logging

@@ -83,9 +83,6 @@ def test_timeout_cancels():
     assert any("timeout" in t for t in gs.told)
 
 
-def test_tamil_yes():
-    ev, _, store = go(propose() + reply("சரி"), "action_done")
-    assert done_event(ev)["ok"]
 
 
 def test_new_gated_call_supersedes_pending():

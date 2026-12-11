@@ -5,13 +5,13 @@ from backend.agent.gates import classify_reply, readback, safety_steps
 
 
 @pytest.mark.parametrize("text", ["haan", "Haan ji", "theek hai, kar do", "ok", "yes please", "हाँ", "जी हाँ",
-                                  "ठीक है", "சரி", "ஆமாம்", "chalega", "aama podu", "Haan."])
+                                  "ठीक है", "chalega", "Haan."])
 def test_yes(text):
     assert classify_reply(text) == "yes"
 
 
-@pytest.mark.parametrize("text", ["nahi", "na", "ruko", "cancel it", "no", "नहीं", "मत करो", "வேண்டாம்",
-                                  "illa", "haan... nahi ruko", "theek hai par abhi mat"])
+@pytest.mark.parametrize("text", ["nahi", "na", "ruko", "cancel it", "no", "नहीं", "मत करो",
+                                  "haan... nahi ruko", "theek hai par abhi mat"])
 def test_no_and_no_wins(text):
     assert classify_reply(text) == "no"
 
@@ -32,7 +32,6 @@ def test_readback_languages():
     p = {"job_id": "4821", "part_code": "CAP-2.5", "quantity": 1, "source_location": "Van: Ravi"}
     assert readback("create_parts_request", p) == "Van: Ravi se 1 CAP-2.5 job 4821 pe chadhaun? Haan ya nahi?"
     assert "Yes or no" in readback("create_parts_request", p, "en-IN")
-    assert "Aama illa" in readback("escalate_to_senior", {"job_id": "4821"}, "ta-IN")
     with pytest.raises(ValueError):
         readback("search_knowledge", {})
 

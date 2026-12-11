@@ -147,7 +147,7 @@ export default function App() {
         <div className="intro-body">
           <p className="eyebrow">Job {jobId}</p>
           <h1>Hands-free repair assistant</h1>
-          <p className="muted">Describe the fault in Hindi, Tamil or English. FixSathi checks the manual and past repairs, and walks you through the tests.</p>
+          <p className="muted">Describe the fault in Hindi or English. FixSathi checks the manual and past repairs, and walks you through the tests.</p>
           <button className="start" onClick={start} aria-label="Start job">
             <span className="start-ring" />
             <Icon name="mic" size={34} />

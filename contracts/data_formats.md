@@ -41,8 +41,7 @@ winding, supply/PCB.
 qid,language,text,expected_source,expected_tool
 q01,hi-IN,"1.5 ton AC ka outdoor fan nahi chal raha, compressor chal raha hai",Troubleshooting: outdoor fan does not run,search_knowledge
 ```
-- `language`: `hi-IN` (Hinglish), `ta-IN` (Tanglish), `en-IN`. Target 20 / 10 / 10.
-- Tanglish recorded by a native Tamil speaker.
+- `language`: `hi-IN` (Hinglish) or `en-IN` (English). 20 / 10.
 - `expected_source`: every acceptable answer, `|`-separated: manual `section` names, bulletin
   sections or `ticket_id`s (a match is either name containing the other, ignoring case). Empty for
   tool-only questions (a stock check, an escalation request): those are scored on the tool only.

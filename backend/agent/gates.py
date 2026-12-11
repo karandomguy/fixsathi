@@ -10,27 +10,23 @@ import unicodedata
 YES_WORDS = {
     # Latin
     "haan", "han", "haa", "haanji", "yes", "yeah", "ok", "okay", "karo", "chalega",
-    "aama", "aamam", "seri", "sari", "podu", "pannu",
     # Devanagari
     "हाँ", "हां", "हा", "हाँजी", "करो", "चलेगा",
-    # Tamil
-    "ஆமா", "ஆமாம்", "சரி", "போடு", "பண்ணு",
 }
 YES_PHRASES = {
     ("ha", "ji"), ("theek", "hai"), ("thik", "hai"), ("sahi", "hai"), ("kar", "do"),
     ("जी", "हाँ"), ("ठीक", "है"), ("सही", "है"), ("कर", "दो"),
 }
 NO_WORDS = {
-    "nahi", "nahin", "nai", "na", "mat", "ruko", "no", "cancel", "venda", "vendam", "illa", "illai",
+    "nahi", "nahin", "nai", "na", "mat", "ruko", "no", "cancel",
     "नहीं", "नही", "ना", "मत", "रुको",
-    "வேண்டா", "வேண்டாம்", "இல்ல", "இல்லை",
 }
 
 
 def words(text: str) -> list[str]:
     """Lowercase, punctuation and symbols to spaces, then whole words.
 
-    Combining marks (Devanagari matras, Tamil vowel signs) are kept: they are part of words.
+    Combining marks (Devanagari matras) are kept: they are part of words.
     """
     text = unicodedata.normalize("NFC", text.lower())
     text = "".join(" " if unicodedata.category(ch)[0] in "PSZ" else ch for ch in text)
@@ -71,16 +67,13 @@ def readback(tool: str, params: dict, lang: str = "hi-IN", part_name: str | None
         q, src = params.get("quantity", 1), params.get("source_location", "")
         part = part_name or params.get("part_code", "")
         return {"en-IN": f"Raise a request for {q} x {part} from {src} on job {job}? Yes or no?",
-                "ta-IN": f"Job {job}-ku {src}-la irundhu {q} {part} request podava? Aama illa?",
                 }.get(lang, f"{src} se {q} {part} job {job} pe chadhaun? Haan ya nahi?")
     if tool == "update_job_card":
         d, s = params.get("diagnosis", ""), params.get("status", "")
         return {"en-IN": f"Update job {job}: {d}, status {s}? Yes or no?",
-                "ta-IN": f"Job {job} update pannava: {d}, status {s}? Aama illa?",
                 }.get(lang, f"Job {job} update karun: {d}, status {s}? Haan ya nahi?")
     if tool == "escalate_to_senior":
         return {"en-IN": f"Send job {job} to a senior engineer? Yes or no?",
-                "ta-IN": f"Job {job} senior engineer-ku anuppava? Aama illa?",
                 }.get(lang, f"Job {job} senior engineer ko bhejun? Haan ya nahi?")
     raise ValueError(f"{tool} is not a gated tool")
 
@@ -91,10 +84,9 @@ FLAMMABLE = {"R32", "R290"}
 # A step that touches these is electrical or refrigerant work, whatever kind Gemini gave it.
 ELECTRICAL_WORDS = ("capacitor", "capacitance", "wire", "wiring", "terminal", "pcb", "board", "contactor",
                     "relay", "winding", "motor", "compressor", "voltage", "volt", "current", "fuse",
-                    "connector", "multimeter", "clamp meter", "कैपेसिटर", "तार", "वायर", "मोटर",
-                    "கேபாசிட்டர்", "வயர்")
+                    "connector", "multimeter", "clamp meter", "कैपेसिटर", "तार", "वायर", "मोटर")
 REFRIGERANT_WORDS = ("refrigerant", "gas", "leak", "braz", "weld", "pressure", "gauge", "charging",
-                     "recharge", "vacuum", "flare", "r32", "r290", "r410", "r22", "गैस", "லீக்", "கேஸ்")
+                     "recharge", "vacuum", "flare", "r32", "r290", "r410", "r22", "गैस")
 
 
 def effective_kind(kind: str, text: str) -> str:

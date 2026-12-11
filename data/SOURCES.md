@@ -37,8 +37,7 @@ page numbers ("Troubleshooting 13") are in brackets.
 - `data/tickets.jsonl`: 30 past repair tickets T-101 .. T-130 (synthetic). Outdoor-fan tickets:
   9 capacitor (T-101..T-108, T-118), 3 motor (T-109..T-111), 3 supply/contactor/PCB (T-112..T-114).
 - `db/seed/*.csv`: mock job cards and stock (job 4821, van "Ravi" with 2 x CAP-2.5).
-- `eval/questions.csv`: 40 questions (20 Hinglish, 10 Tanglish, 10 English) written by us.
+- `eval/questions.csv`: 30 questions (20 Hinglish, 10 English) written by us.
   `expected_source` lists every acceptable answer, separated by `|` (manual section names, bulletin
   sections or ticket ids), as a company's senior engineers would grade; empty for tool-only
   questions (stock check, escalation), which are scored on the tool only.
-  Tanglish rows must be checked and recorded by a native Tamil speaker.

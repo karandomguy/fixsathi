@@ -40,7 +40,7 @@ First message after connecting. On a reconnect, send the last `resume_handle` yo
 ```json
 {"type": "session_start", "job_id": "4821", "language_hint": "hi-IN", "resume_handle": null}
 ```
-`language_hint`: `hi-IN` (Hinglish), `ta-IN` (Tanglish) or `en-IN`. Optional.
+`language_hint`: `hi-IN` (Hinglish) or `en-IN` (English). Optional.
 
 ### control
 ```json

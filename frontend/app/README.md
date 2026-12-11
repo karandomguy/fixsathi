@@ -25,7 +25,7 @@ npm run dev
 ```
 Open http://localhost:5173/j/4821 and tap **Start job**.
 
-- `?lang=ta-IN` sends a Tanglish language hint (default none).
+- `?lang=en-IN` sends an English language hint (default none: Hinglish).
 - `?nomic=1` skips the mic (playback + events only), for testing on a laptop browser.
 - Fake server options: `--speed 2`, `--tone-ms 3000`, `--loop`, `--drop-at 12` (drops the
   connection once after event 12 to test reconnect + resume).
@@ -47,7 +47,7 @@ the self-signed certificate.
 - `npm test`: 6 reducer tests pass (v2 fixture, partial transcripts, unknown events, cancel).
 - `npm run build`: type-check and build pass; `mic-worklet.js` is in `dist/`.
 - Full v2 scenario plays in the UI: safety card before the electrical step, big step text,
-  source, transcript, FAIL test result, read-back card -> done, escalation, Tanglish
+  source, transcript, FAIL test result, read-back card -> done, escalation, Hinglish
   refrigerant step with its safety card.
 - `interrupted` flushed 22 queued audio chunks in 0.2 ms (target < 100 ms).
 - `--drop-at 12`: the page showed reconnecting, sent the resume handle, the fake server

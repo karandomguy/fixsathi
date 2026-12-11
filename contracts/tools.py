@@ -99,7 +99,7 @@ def verdict_for(value: float, rated_value: float, tolerance: float = TEST_TOLERA
 # ------------------------------------------------------------------------ stubs
 
 def search_knowledge(query: str, top_k: int = 3) -> SearchResult:
-    """Search manuals, bulletins and past tickets. Works for Hinglish/Tanglish queries."""
+    """Search manuals, bulletins and past tickets. Works for Hinglish queries."""
     chunks = [
         Chunk(source_type="manual", title="Midea XTREME ONOFF R32 service manual (mock stub)",
               section="Field maintenance: Condenser (Outdoor) fan will not start",
@@ -173,7 +173,7 @@ DECLARATIONS = [
         "name": "search_knowledge",
         "description": "Search AC service manuals, service bulletins and past repair tickets. Call this "
                        "before any repair step. If the result has grounded=false, do not guess: offer to "
-                       "escalate to a senior engineer. The query can be Hinglish, Tanglish or English.",
+                       "escalate to a senior engineer. The query can be Hinglish or English.",
         "parameters": {"type": "OBJECT", "properties": {
             "query": {"type": "STRING", "description": "The symptom in the technician's words, plus model, unit type and error code if any."},
             "top_k": {"type": "INTEGER", "description": "How many results, default 3."}},

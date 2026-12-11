@@ -1,6 +1,6 @@
 """Embeddings for card B. Owner: Karan.
 
-gemini-embedding-001 is multilingual, so a Hinglish or Tanglish question lands near the English
+gemini-embedding-001 is multilingual, so a Hinglish question lands near the English
 manual text. Vectors are cut to 768 numbers (the `chunks` table size) and normalised, which
 the model needs for cosine similarity at a reduced size.
 """

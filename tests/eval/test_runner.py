@@ -41,7 +41,7 @@ def _write_questions(tmp: Path) -> Path:
         w = csv.writer(f)
         w.writerow(["qid", "language", "text", "expected_source", "expected_tool"])
         w.writerow(["q01", "hi-IN", "outdoor fan nahi chal raha", "Troubleshooting: outdoor fan does not run", "search_knowledge"])
-        w.writerow(["q02", "ta-IN", "fan odala", "T-999", "escalate_to_senior"])
+        w.writerow(["q02", "en-IN", "outdoor fan dead", "T-999", "escalate_to_senior"])
     tone = 0.2 * np.sin(2 * np.pi * 300 * np.arange(int(fs_wav.RATE * 0.4)) / fs_wav.RATE)
     for q in ("q01", "q02"):
         fs_wav.write_wav(tmp / f"{q}_clean.wav", tone)
@@ -66,7 +66,7 @@ async def _fake_agent(ws):
             continue
         ev = json.loads(msg)
         if ev["type"] == "session_start":
-            assert ev["job_id"] == "4821" and ev["language_hint"] in {"hi-IN", "ta-IN"}
+            assert ev["job_id"] == "4821" and ev["language_hint"] in {"hi-IN", "en-IN"}
             await ws.send(json.dumps({"type": "session_ready", "session_id": "s", "resume_handle": "h",
                                       "resumed": False, "job": {"job_id": "4821"}}))
         if ev["type"] == "control" and ev["action"] == "end":
@@ -94,7 +94,7 @@ def test_full_run_against_a_fake_agent(tmp_path):
     assert list(rows[0]) == ["qid", "language", "noise", "top3_hit", "right_tool", "first_audio_ms"]
     assert rows[0]["top3_hit"] == "1" and rows[1]["top3_hit"] == ""
     table = runner.summarise(results)
-    assert "Hinglish" in table and "Tanglish" in table and "ALL" in table
+    assert "Hinglish" in table and "English" in table and "ALL" in table
 
 
 def test_several_acceptable_answers_and_tool_only_questions():

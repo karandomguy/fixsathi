@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CHUNK_BYTES = 1280          # 40 ms at 16 kHz PCM16 (contracts/ws_events.py MIC_CHUNK_BYTES)
 CHUNK_S = 0.040
 NOISES = ["clean", "snr10", "snr5"]
-LANG_NAMES = {"hi-IN": "Hinglish", "ta-IN": "Tanglish", "en-IN": "English"}
+LANG_NAMES = {"hi-IN": "Hinglish", "en-IN": "English"}
 EVENT_TOOL = {"source": "search_knowledge", "step": "show_step", "test_result": "record_test_result",
               "escalated": "escalate_to_senior"}
 
@@ -180,7 +180,7 @@ def summarise(results: list[Outcome]) -> str:
         groups.setdefault((LANG_NAMES.get(r.language, r.language), r.noise), []).append(r)
         groups.setdefault(("ALL", r.noise), []).append(r)
     lines = [f"{'language':<10} {'noise':<6} {'n':>3} {'top-3 source':>13} {'right tool':>11} {'p50 ms':>7} {'p95 ms':>7} {'errors':>6}"]
-    order = {"Hinglish": 0, "Tanglish": 1, "English": 2, "ALL": 9}
+    order = {"Hinglish": 0, "English": 1, "ALL": 9}
     for (lang, noise), rs in sorted(groups.items(), key=lambda kv: (order.get(kv[0][0], 5), kv[0][0], NOISES.index(kv[0][1]) if kv[0][1] in NOISES else 9)):
         ok = [r for r in rs if not r.error]
         pct = lambda xs: f"{100 * sum(xs) / len(xs):.0f}%" if xs else "-"  # noqa: E731

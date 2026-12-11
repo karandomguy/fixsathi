@@ -169,7 +169,7 @@ class Bridge:
             await self.send({"type": "error", "code": "job_not_found", "message": f"No job card {job_id}"})
             return False
         self.job = job
-        if msg.get("language_hint") in ("hi-IN", "ta-IN", "en-IN"):
+        if msg.get("language_hint") in ("hi-IN", "en-IN"):
             self.lang = msg["language_hint"]
         if found:
             self.session_id, self.handle, self.resumed = found["session_id"], handle, True

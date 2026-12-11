@@ -205,10 +205,10 @@ def test_audio_spoken_while_connecting_is_not_lost():
     app.state.actions, app.state.confirm_timeout_s = None, None
     app.state.connector, app.state.store = fake, MemoryStore({"4821": JOB})
     with TestClient(app).websocket_connect("/ws/session") as ws:
-        ws.send_text(json.dumps({"type": "session_start", "job_id": "4821", "language_hint": "ta-IN"}))
+        ws.send_text(json.dumps({"type": "session_start", "job_id": "4821", "language_hint": "en-IN"}))
         for _ in range(3):
             ws.send_bytes(b"\x01\x00" * 640)        # spoken before Gemini is connected
         assert json.loads(ws.receive_text())["type"] == "session_ready"
         ws.receive_text()                            # status
         end(ws, [])
-    assert len(fake.sessions[0].audio_in) == 3 and fake.langs == ["ta-IN"]
+    assert len(fake.sessions[0].audio_in) == 3 and fake.langs == ["en-IN"]

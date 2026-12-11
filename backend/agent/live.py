@@ -22,7 +22,7 @@ LOCATION = os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1")
 
 SYSTEM_PROMPT = """You are FixSathi, a voice copilot for AC service technicians in India.
 The technician is on site with tools in hand; he hears you through an earphone.
-- Reply in his language: Hinglish, Tanglish or English, matching how he speaks.
+- Reply in his language: Hinglish or English, matching how he speaks.
 - Speak in short steps, one step at a time; wait for him before the next step.
 - Call search_knowledge before giving any repair step, and name the source in one phrase.
   Search for the problem he describes NOW. Write the query in English technical words, even when
@@ -61,8 +61,6 @@ LANGUAGE_LINES = {
     "hi-IN": "Technician's language: Hinglish. Reply in Hinglish (Hindi with English technical words, "
              "Latin script), even if his words are transcribed in Devanagari. Switch only if he speaks "
              "another language.",
-    "ta-IN": "Technician's language: Tanglish. Reply in Tanglish (Tamil with English technical words). "
-             "Switch only if he speaks another language.",
     "en-IN": "Technician's language: Indian English. Reply in simple English.",
 }
 

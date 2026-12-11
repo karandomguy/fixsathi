@@ -19,7 +19,7 @@ Gated tools: `create_parts_request`, `update_job_card`, `escalate_to_senior`
    - Normalise: lowercase, strip punctuation, split into **whole words** (never substring
      matching: "ha" must not match "hai", "no" must not match "nokia").
    - Match whole words or the listed two-word phrases against the lists below. Transcripts
-     may come in Latin, Devanagari or Tamil script, so every list has all three.
+     may come in Latin or Devanagari script, so every list has both.
    - **No wins over yes** if both appear ("haan... nahi ruko" = no).
 4. Outcomes:
    - **Yes:** run the tool, write `audit_log` with `confirmed_by_voice = true` and the
@@ -31,17 +31,17 @@ Gated tools: `create_parts_request`, `update_job_card`, `escalate_to_senior`
 5. Only one pending action at a time.
 
 ### Word lists (start here; add misheard forms found in real transcripts)
-| | Latin | Devanagari | Tamil |
-| --- | --- | --- | --- |
-| Yes | haan, han, haa, haanji, ha ji, yes, yeah, ok, okay, theek hai, thik hai, sahi hai, kar do, karo, chalega, aama, aamam, seri, sari, podu, pannu | हाँ, हां, हा, हाँजी, जी हाँ, ठीक है, सही है, कर दो, करो, चलेगा | ஆமா, ஆமாம், சரி, போடு, பண்ணு |
-| No | nahi, nahin, nai, na, mat, ruko, no, cancel, venda, vendam, illa, illai | नहीं, नही, ना, मत, रुको | வேண்டா, வேண்டாம், இல்ல, இல்லை |
+| | Latin | Devanagari |
+| --- | --- | --- |
+| Yes | haan, han, haa, haanji, ha ji, yes, yeah, ok, okay, theek hai, thik hai, sahi hai, kar do, karo, chalega | हाँ, हां, हा, हाँजी, जी हाँ, ठीक है, सही है, कर दो, करो, चलेगा |
+| No | nahi, nahin, nai, na, mat, ruko, no, cancel | नहीं, नही, ना, मत, रुको |
 
 Note "ha" (bare) is deliberately not on the yes list: too often a fragment. Single-letter
 and two-letter tokens only count when they are the whole reply ("na", "ha").
 
 ### Tests (pytest, recorded or real transcripts from check_live.py)
 yes; no; "haan... nahi ruko" (no wins); "hai" alone (unclear, not yes); unclear twice;
-timeout; new tool call while pending; Devanagari "हाँ"; Tamil "சரி".
+timeout; new tool call while pending; Devanagari "हाँ".
 
 ## 2. Safety rule
 - The job card stores `refrigerant` (R32 for job #4821).
