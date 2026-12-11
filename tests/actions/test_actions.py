@@ -8,7 +8,7 @@ import inspect
 import pytest
 
 from backend.actions import supervisor_api, tools as d
-from backend.actions.db import audit_context, connect
+from backend.actions.db import connect
 from contracts import tools as contract
 from db.seed_db import seed
 
@@ -36,38 +36,32 @@ def test_record_test_result_fail_and_pass_use_shared_rule():
     assert fail["verdict"] == "FAIL" and ok["verdict"] == "PASS"
     assert set(fail) == set(contract.TestResult.__annotations__)
     assert fail["mock"] is True and fail["result_id"] != ok["result_id"]
-    assert [r["tool"] for r in _audit_rows()] == ["record_test_result"] * 2
 
 
-def test_stock_check_returns_the_technicians_van_first():
-    with audit_context(session_id="s_t", job_id="4821"):
-        res = d.check_part_stock("CAP-2.5", "HSR Layout")
+def test_stock_check_returns_the_van_in_the_jobs_area_first():
+    # the agent passes the job's customer_area as location (job 4821 is in HSR Layout)
+    res = d.check_part_stock("CAP-2.5", "HSR Layout")
     assert res["location_type"] == "van" and res["location"] == "Van: Ravi"
     assert res["quantity"] == 2 and res["distance_km"] == 0.0 and res["mock"] is True
     assert set(res) == set(contract.StockResult.__annotations__)
 
 
-def test_stock_check_without_job_uses_van_in_area_then_warehouse():
-    assert d.check_part_stock("CAP-2.5", "HSR Layout")["location"] == "Van: Ravi"
+def test_stock_check_falls_back_to_nearest_warehouse():
     res = d.check_part_stock("FM-15", "HSR Layout")
     assert res["location_type"] == "warehouse" and res["location"] == "Koramangala service centre"
 
 
 def test_stock_check_skips_empty_locations_and_reports_zero():
-    with audit_context(job_id="4823"):  # Suresh's van has 0 x CAP-2.5
-        assert d.check_part_stock("CAP-2.5", "Koramangala")["location"] == "Koramangala service centre"
+    # Suresh's van (Koramangala) has 0 x CAP-2.5: skip it, use the Koramangala warehouse
+    assert d.check_part_stock("CAP-2.5", "Koramangala")["location"] == "Koramangala service centre"
     assert d.check_part_stock("NOPE-1", "HSR Layout")["quantity"] == 0
 
 
-def test_parts_request_reserves_stock_and_logs_confirmation():
-    with audit_context(session_id="s_t", job_id="4821", confirmed_by_voice=True, confirming_transcript="haan"):
-        req = d.create_parts_request("4821", "CAP-2.5", 1, "Van: Ravi")
-        assert d.check_part_stock("CAP-2.5", "HSR Layout")["quantity"] == 1
-    assert req["status"] == "raised" and req["mock"] is True and req["request_id"].startswith("PR-")
+def test_parts_request_reserves_stock():
+    req = d.create_parts_request("4821", "CAP-2.5", 1, "Van: Ravi")
+    assert d.check_part_stock("CAP-2.5", "HSR Layout")["quantity"] == 1
+    assert req["status"] == "raised" and req["mock"] is True and req["request_id"] == "PR-1042"
     assert set(req) == set(contract.PartsRequest.__annotations__)
-    row = _audit_rows()[-1]
-    assert row["tool"] == "create_parts_request" and row["confirmed_by_voice"] is True
-    assert row["confirming_transcript"] == "haan" and row["session_id"] == "s_t"
 
 
 def test_update_job_card():
@@ -94,11 +88,11 @@ def test_escalation_shows_on_supervisor_api_and_can_be_accepted():
         d.escalate_to_senior("4821", "s", "bored")
 
 
-def test_every_write_is_audited():
+def test_tools_do_not_write_audit_log():
+    """contracts/gates.md section 5: the agent writes audit_log, not Feature D."""
     d.record_test_result("4821", "fan_capacitor", 0.3, "uF", 2.5)
     d.create_parts_request("4821", "CAP-2.5", 1, "Van: Ravi")
     d.update_job_card("4821", "Fan capacitor failed", "parts_ordered")
     d.escalate_to_senior("4821", "summary", "technician_request")
-    d.check_part_stock("CAP-2.5", "HSR Layout")  # a read: not audited
-    assert [r["tool"] for r in _audit_rows()] == [
-        "record_test_result", "create_parts_request", "update_job_card", "escalate_to_senior"]
+    d.check_part_stock("CAP-2.5", "HSR Layout")
+    assert _audit_rows() == []
