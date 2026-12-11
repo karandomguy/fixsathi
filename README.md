@@ -243,11 +243,11 @@ flowchart TD
     H -- "haan" --> I["Written to the system<br/>and the audit log"]
     H -- "nahi" --> J["Cancelled"]
     H -- "unclear" --> K["Asked once more,<br/>then cancelled"]
-    H -- "30 s silence or<br/>interrupts" --> J
+    H -- "30 s silence" --> J
 ```
 
 - **Test before part.** A parts request needs a FAIL test result and a stock check in the same session. Part codes are matched to the real catalogue, so Gemini cannot invent one.
-- **Spoken read-back.** Every write (parts request, job card, escalation) is read back and waits for a clear yes. "No" always wins over "yes". An unclear answer is asked once, then cancelled.
+- **Spoken read-back.** Every write (parts request, job card, escalation) is read back and waits for a clear yes. He can answer before the question ends. "No" always wins over "yes". An unclear answer is asked once, then cancelled.
 - **Safety first, always.** Power isolation before the first electrical step, R32 steps before every refrigerant step. A step that mentions a capacitor or wiring is treated as electrical even if Gemini labels it a visual check.
 - **Grounded or escalate.** If no source scores above the grounding threshold, FixSathi does not guess: it offers a senior engineer.
 - **Everything is logged.** Each action goes to an audit log with the exact words that confirmed it.
