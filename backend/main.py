@@ -5,7 +5,11 @@ import logging
 import os
 
 from dotenv import load_dotenv
+from pathlib import Path
+
 from fastapi import FastAPI, WebSocket
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv()
@@ -95,3 +99,26 @@ async def metrics_latency(session_id: str | None = None) -> dict:
 async def ws_session(ws: WebSocket) -> None:
     connector, store = _deps()
     await Bridge(ws, connector, store, _actions(), app.state.confirm_timeout_s, _parts()).run()
+
+
+# ---------------------------------------------------------------- built web pages (deployed image)
+# One service serves everything from one HTTPS origin: no CORS, one link.
+#   /j/<job id>   technician phone page (frontend/app, built with base /)
+#   /console/     senior engineer page (frontend/supervisor, built with base /console/)
+_ROOT = Path(__file__).resolve().parents[1]
+_APP = _ROOT / "frontend" / "app" / "dist"
+_CONSOLE = _ROOT / "frontend" / "supervisor" / "dist"
+
+if _CONSOLE.is_dir():
+    app.mount("/console", StaticFiles(directory=_CONSOLE, html=True), name="console")
+
+if _APP.is_dir():
+    @app.get("/j/{job_id}", include_in_schema=False)
+    def phone_page(job_id: str) -> FileResponse:
+        return FileResponse(_APP / "index.html")
+
+    @app.get("/", include_in_schema=False)
+    def home() -> RedirectResponse:
+        return RedirectResponse("/j/4821")      # the demo job
+
+    app.mount("/", StaticFiles(directory=_APP), name="app")   # assets, mic-worklet.js, favicon
