@@ -1,0 +1,11 @@
+job_id,technician,customer_area,appliance,model,unit_type,refrigerant,brand,complaint,error_code,status
+4821,Ravi,HSR Layout,1.5 ton split AC (fixed speed),,fixed_speed,R32,Brand X,Not cooling; outdoor fan not running,,open
+4822,Ravi,HSR Layout,1 ton split AC (fixed speed),,fixed_speed,R32,Brand X,Water leaking from indoor unit,,open
+4823,Suresh,Koramangala,1.5 ton split AC (inverter),,inverter,R32,Brand X,Remote not responding,,open
+4824,Suresh,BTM Layout,2 ton split AC (fixed speed),,fixed_speed,R410A,Brand X,Compressor trips after 2 minutes,,open
+4825,Imran,Whitefield,1.5 ton split AC (fixed speed),,fixed_speed,R32,Brand X,Low cooling; ice on indoor coil,,open
+4826,Imran,Marathahalli,1 ton window AC,,fixed_speed,R22,Brand X,Noisy outdoor fan,,open
+4827,Arun,Electronic City,1.5 ton split AC (inverter),,inverter,R32,Brand X,Not starting; display blinking,,open
+4828,Arun,Electronic City,1.5 ton split AC (fixed speed),,fixed_speed,R290,Brand X,Outdoor fan runs slow,,open
+4829,Ravi,HSR Layout,1.5 ton split AC (fixed speed),,fixed_speed,R32,Brand X,Bad smell from indoor unit,,open
+4830,Suresh,Koramangala,2 ton split AC (fixed speed),,fixed_speed,R32,Brand X,Not cooling; outdoor unit silent,,open
