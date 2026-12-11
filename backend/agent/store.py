@@ -27,6 +27,7 @@ class Store(Protocol):
     async def has_failed_test(self, session_id: str) -> bool: ...
     async def record_turn(self, session_id: str, turn_id: int, row: dict) -> None: ...
     async def turn_rows(self, session_id: str | None = None) -> list[dict]: ...
+    async def add_message(self, session_id: str, job_id: str, speaker: str, text: str) -> None: ...
 
 
 class PgStore:
@@ -119,6 +120,11 @@ class PgStore:
         keys = ("session_id", "turn_id", "first_audio_ms", "start_source", "had_tool_call", "tools")
         return [dict(zip(keys, r)) for r in rows]
 
+    async def add_message(self, session_id: str, job_id: str, speaker: str, text: str) -> None:
+        async with await self._conn() as c:
+            await c.execute("INSERT INTO messages (job_id, session_id, speaker, text) VALUES (%s, %s, %s, %s)",
+                            (job_id, session_id, speaker, text))
+
 
 class MemoryStore:
     """Same behaviour as PgStore, for tests only."""
@@ -128,6 +134,7 @@ class MemoryStore:
         self.sessions: dict[str, dict] = {}
         self.audit_log: list[dict] = []
         self.turns: list[dict] = []
+        self.messages: list[dict] = []
 
     async def get_job(self, job_id: str) -> dict | None:
         job = self.jobs.get(job_id)
@@ -176,3 +183,6 @@ class MemoryStore:
 
     async def turn_rows(self, session_id: str | None = None) -> list[dict]:
         return [t for t in self.turns if session_id is None or t["session_id"] == session_id]
+
+    async def add_message(self, session_id: str, job_id: str, speaker: str, text: str) -> None:
+        self.messages.append({"session_id": session_id, "job_id": job_id, "speaker": speaker, "text": text})

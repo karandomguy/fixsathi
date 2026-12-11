@@ -8,18 +8,32 @@ from dotenv import load_dotenv
 from pathlib import Path
 
 from fastapi import FastAPI, WebSocket
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv()
+_SCHEMA = Path(__file__).resolve().parents[1] / "contracts" / "schema.sql"
 
+from backend.actions.demo_api import router as demo_router  # noqa: E402
 from backend.actions.supervisor_api import router as supervisor_router  # noqa: E402
 from backend.agent.bridge import Bridge  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 app = FastAPI(title="FixSathi")
 app.include_router(supervisor_router)   # Feature F's console reads escalations here (card D)
+app.include_router(demo_router)         # shared job timeline + one fresh demo job per visitor
+
+
+@app.on_event("startup")
+def _ensure_tables() -> None:
+    """Tables added after the first deploy (CREATE ... IF NOT EXISTS, so safe on every start)."""
+    if os.getenv("ACTIONS", "stub") != "db":
+        return
+    from backend.actions.db import connect
+    sql = (_SCHEMA.read_text().split("CREATE TABLE IF NOT EXISTS messages", 1)[1])
+    with connect() as conn, conn.cursor() as cur:
+        cur.execute("CREATE TABLE IF NOT EXISTS messages" + sql)
 
 # The supervisor console and phone page may be served from another origin once deployed.
 _origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
@@ -103,6 +117,8 @@ async def ws_session(ws: WebSocket) -> None:
 
 # ---------------------------------------------------------------- built web pages (deployed image)
 # One service serves everything from one HTTPS origin: no CORS, one link.
+#   /             demo hub: start the split-screen demo or pick a role (frontend/app)
+#   /demo/<job>   laptop split screen: technician phone + senior page on one shared job
 #   /j/<job id>   technician phone page (frontend/app, built with base /)
 #   /console/     senior engineer page (frontend/supervisor, built with base /console/)
 _ROOT = Path(__file__).resolve().parents[1]
@@ -117,8 +133,12 @@ if _APP.is_dir():
     def phone_page(job_id: str) -> FileResponse:
         return FileResponse(_APP / "index.html")
 
+    @app.get("/demo/{job_id}", include_in_schema=False)
+    def demo_page(job_id: str) -> FileResponse:
+        return FileResponse(_APP / "index.html")
+
     @app.get("/", include_in_schema=False)
-    def home() -> RedirectResponse:
-        return RedirectResponse("/j/4821")      # the demo job
+    def home() -> FileResponse:
+        return FileResponse(_APP / "index.html")    # the app shows the hub at /
 
     app.mount("/", StaticFiles(directory=_APP), name="app")   # assets, mic-worklet.js, favicon

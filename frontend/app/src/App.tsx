@@ -5,6 +5,28 @@ import { Session, defaultWsUrl } from "./session";
 import { initialState, reduce, safetyVisible, TOOL_LABELS } from "./state";
 import { ScreenAwake } from "./wakelock";
 import { Brand, BrandMark, Icon, humanize, unit } from "./ui";
+import { eventLine, fetchTimeline, t as tr, type Lang, type TimelineItem } from "./history";
+
+const HISTORY_POLL_MS = 2500;
+
+function initialLang(param: string | null): Lang {
+  if (param === "hi-IN" || param === "en-IN") return param;
+  try {
+    const saved = localStorage.getItem("fixsathi.lang");
+    if (saved === "hi-IN" || saved === "en-IN") return saved;
+  } catch { /* private mode: fine */ }
+  return "hi-IN";
+}
+
+/** Hindi | English. Hindi is written the way technicians type it, in Roman letters. */
+function LangSwitch({ lang, onChange }: { lang: Lang; onChange: (l: Lang) => void }) {
+  return (
+    <div className="lang" role="group" aria-label="Language">
+      <button aria-pressed={lang === "hi-IN"} className={lang === "hi-IN" ? "on" : ""} onClick={() => onChange("hi-IN")}>Hindi</button>
+      <button aria-pressed={lang === "en-IN"} className={lang === "en-IN" ? "on" : ""} onClick={() => onChange("en-IN")}>English</button>
+    </div>
+  );
+}
 
 // Small debug hook so a done-check can read numbers from the page (e.g. flush time).
 const debug = ((window as any).__fixsathi = { framesSent: 0, flushes: [] as { ms: number; dropped: number }[] });
@@ -50,7 +72,9 @@ function Gauge({ value, rated }: { value: number; rated: number }) {
 export default function App() {
   const jobId = jobFromPath();
   const params = new URLSearchParams(location.search);
-  const lang = params.get("lang");
+  const [lang, setLang] = useState<Lang>(() => initialLang(params.get("lang")));
+  const [history, setHistory] = useState<TimelineItem[]>([]);
+  const historyEnd = useRef<HTMLDivElement | null>(null);
   const noMic = params.get("nomic") === "1"; // test mode: no mic, playback and events only
   const [s, dispatch] = useReducer(reduce, initialState);
   const [started, setStarted] = useState(false);
@@ -103,6 +127,27 @@ export default function App() {
     setStarted(true);
   };
 
+  const switchLang = (l: Lang) => {
+    setLang(l);
+    try { localStorage.setItem("fixsathi.lang", l); } catch { /* fine */ }
+    session.current?.setLanguage(l);
+  };
+
+  // The job's saved history: survives reconnects, and shows what the senior engineer did.
+  useEffect(() => {
+    if (!started || !jobId) return;
+    let live = true;
+    const load = () => fetchTimeline(jobId).then((h) => live && setHistory(h)).catch(() => { /* keep the last one */ });
+    load();
+    const timer = setInterval(load, HISTORY_POLL_MS);
+    return () => { live = false; clearInterval(timer); };
+  }, [started, jobId]);
+
+  useEffect(() => {   // keep the newest line in view inside the history box (not the whole page)
+    const box = historyEnd.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [history.length, s.lines.length]);
+
   const togglePause = () => {
     const next = !paused;
     setPaused(next);
@@ -143,20 +188,20 @@ export default function App() {
   if (!started) {
     return (
       <main className="intro">
-        <Brand />
+        <div className="intro-top"><Brand /><LangSwitch lang={lang} onChange={switchLang} /></div>
         <div className="intro-body">
           <p className="eyebrow">Job {jobId}</p>
-          <h1>Hands-free repair assistant</h1>
-          <p className="muted">Describe the fault in Hindi or English. FixSathi checks the manual and past repairs, and walks you through the tests.</p>
+          <h1>{tr("introTitle", lang)}</h1>
+          <p className="muted">{tr("introText", lang)}</p>
           <button className="start" onClick={start} aria-label="Start job">
             <span className="start-ring" />
             <Icon name="mic" size={34} />
           </button>
-          <p className="start-label">Start job</p>
-          <p className="muted small">Tap once to allow the mic. After that, just talk.</p>
+          <p className="start-label">{tr("startJob", lang)}</p>
+          <p className="muted small">{tr("tapOnce", lang)}</p>
           {startError && <p className="notice err"><Icon name="x" size={16} />{startError}</p>}
         </div>
-        <p className="intro-foot muted small">Works with Bluetooth earphones · Screen stays on during the job</p>
+        <p className="intro-foot muted small">{tr("introFoot", lang)}</p>
       </main>
     );
   }
@@ -164,7 +209,9 @@ export default function App() {
   const reconnecting = s.connection === "reconnecting" || s.connection === "connecting";
   const ended = s.connection === "ended";
   const state = reconnecting ? "reconnecting" : paused ? "paused" : ended ? "ended" : s.status ?? "listening";
-  const lastLines = s.lines.slice(-3);
+  // saved history, then any live line not saved yet (the words being spoken right now)
+  const savedTexts = new Set(history.filter((h) => h.kind === "message").slice(-6).map((h) => (h as { text: string }).text));
+  const liveLines = s.lines.filter((l) => !savedTexts.has(l.text)).slice(-2);
   const src = s.sources[0];
   const kind = s.step ? KIND[s.step.kind] : null;
   const t = s.testResult;
@@ -176,11 +223,11 @@ export default function App() {
       <div className="card-head">
         <span className="label">{TOOL_LABELS[a.tool] ?? humanize(a.tool)}</span>
         <span className={`chip ${a.phase}`}>
-          {a.phase === "proposed" ? <><span className="dot" />Needs your OK</> : a.phase === "done" ? <><Icon name="check" size={14} />Done</> : <><Icon name="x" size={14} />Cancelled</>}
+          {a.phase === "proposed" ? <><span className="dot" />{tr("needsOk", lang)}</> : a.phase === "done" ? <><Icon name="check" size={14} />Done</> : <><Icon name="x" size={14} />Cancelled</>}
         </span>
       </div>
       {a.readback && <p className="readback">“{a.readback}”</p>}
-      {a.phase === "proposed" && <p className="hint">Say <b>“haan”</b> to confirm or <b>“nahi”</b> to cancel.</p>}
+      {a.phase === "proposed" && <p className="hint">{tr("confirm", lang)}</p>}
       {a.phase !== "proposed" && a.result && (
         <dl className="kv">
           {Object.entries(a.result).filter(([k]) => k !== "mock").map(([k, v]) => (
@@ -203,14 +250,17 @@ export default function App() {
           </div>
           {s.job && <div className="job-sub">{s.job.appliance} · {s.job.refrigerant}{s.job.customer_area ? ` · ${s.job.customer_area}` : ""}</div>}
         </div>
+        <LangSwitch lang={lang} onChange={switchLang} />
+      </header>
+      <div className="statusline">
         <span className={`state state-${state}`} role="status">
           {state === "speaking" ? <span className="bars"><i /><i /><i /></span> : <span className="dot" />}
-          {STATUS_TEXT[state]}
+          {STATUS_TEXT[state] ? tr(state, lang) : state}
         </span>
-      </header>
+      </div>
 
       {reconnecting && (
-        <div className="notice warn"><Icon name="wifiOff" size={18} />Network dropped. Reconnecting — your job is kept.</div>
+        <div className="notice warn"><Icon name="wifiOff" size={18} />{tr("reconnectNote", lang)}</div>
       )}
       {s.error && <div className="notice err"><Icon name="x" size={18} />{s.error.message}</div>}
 
@@ -219,7 +269,7 @@ export default function App() {
           <section className="safety">
             <div className="safety-head">
               <Icon name="shield" size={20} />
-              <span>Safety first</span>
+              <span>{tr("safety", lang)}</span>
               {s.safety.refrigerant && <span className="safety-ref">{s.safety.refrigerant}</span>}
             </div>
             <ol>{s.safety.steps.map((x) => <li key={x}>{x}</li>)}</ol>
@@ -228,10 +278,10 @@ export default function App() {
 
         <section className={`step ${s.step?.kind ?? "idle"}`}>
           <div className="step-kind">
-            {kind ? <><Icon name={kind.icon} size={16} />{kind.label}</> : <><Icon name="mic" size={16} />Waiting for you</>}
+            {kind ? <><Icon name={kind.icon} size={16} />{kind.label}</> : <><Icon name="mic" size={16} />{tr("waiting", lang)}</>}
           </div>
-          <p className="step-text">{s.step?.text ?? "Bolo, kya problem hai?"}</p>
-          {!s.step && <p className="muted">Describe the fault, for example “outdoor fan nahi chal raha”.</p>}
+          <p className="step-text">{s.step?.text ?? tr("idleStep", lang)}</p>
+          {!s.step && <p className="muted">{tr("idleHint", lang)}</p>}
         </section>
 
         {actionFirst && actionCard}
@@ -270,28 +320,36 @@ export default function App() {
           </p>
         )}
 
-        <section className="transcript" aria-live="polite">
-          {lastLines.map((l) => (
-            <p key={l.key + l.text.length} className={`line ${l.speaker} ${l.final ? "" : "partial"}`}>
-              <span className="who">{l.speaker === "agent" ? "FixSathi" : "You"}</span>
-              <span>{l.text}</span>
-            </p>
-          ))}
+        <section className="history" aria-live="polite">
+          <div className="history-head"><span>{tr("history", lang)}</span><span>{tr("saved", lang)}</span></div>
+          <div className="history-list" ref={historyEnd}>
+            {history.length === 0 && liveLines.length === 0 && <p className="muted small">{tr("empty", lang)}</p>}
+            {history.map((h, i) => {
+              if (h.kind === "message") {
+                return <p key={i} className={`msg ${h.speaker}`}>{h.speaker === "agent" && <b>FixSathi</b>}{h.text}</p>;
+              }
+              const ev = eventLine(h, lang);
+              return ev && <p key={i} className={`ev ${ev.tone}`}><span className="dot" />{ev.text}</p>;
+            })}
+            {liveLines.map((l) => (
+              <p key={l.key + l.text.length} className={`msg ${l.speaker} ${l.final ? "" : "partial"}`}>{l.speaker === "agent" && <b>FixSathi</b>}{l.text}</p>
+            ))}
+          </div>
         </section>
       </div>
 
       <footer className="dock">
         <div className="metrics">
-          <span><Icon name="clock" size={14} />{s.latency ? <><b>{s.latency.first_audio_ms}</b> ms reply</> : "—"}</span>
+          <span><Icon name="clock" size={14} />{s.latency ? <><b>{s.latency.first_audio_ms}</b> ms {tr("reply", lang)}</> : "—"}</span>
           {s.latency?.p50_ms != null && <span>p50 {s.latency.p50_ms} · p95 {s.latency.p95_ms}</span>}
           {awake && <span>Screen on</span>}
         </div>
         <div className="controls">
           <button className="btn secondary" onClick={togglePause} disabled={ended}>
-            <Icon name={paused ? "play" : "pause"} size={20} />{paused ? "Resume" : "Pause"}
+            <Icon name={paused ? "play" : "pause"} size={20} />{paused ? tr("resume", lang) : tr("pause", lang)}
           </button>
           <button className="btn danger" onClick={end} disabled={ended}>
-            <Icon name="stop" size={18} />End
+            <Icon name="stop" size={18} />{tr("end", lang)}
           </button>
         </div>
       </footer>

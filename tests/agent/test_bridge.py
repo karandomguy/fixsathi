@@ -212,3 +212,27 @@ def test_audio_spoken_while_connecting_is_not_lost():
         ws.receive_text()                            # status
         end(ws, [])
     assert len(fake.sessions[0].audio_in) == 3 and fake.langs == ["en-IN"]
+
+
+def test_final_lines_are_saved_as_the_jobs_chat_history():
+    store = MemoryStore({"4821": JOB})
+    fake = FakeConnector([WAIT_AUDIO, heard("outdoor fan nahi chal raha"), said("Pehle capacitor check karo."),
+                          audio(), done()])
+    run(fake, store=store, actions=[send_audio, recv_until(lambda e: e.get("speaker") == "agent" and e.get("final")),
+                                    recv_until(lambda e: e.get("state") == "listening"), end])
+    assert [(m["job_id"], m["speaker"], m["text"]) for m in store.messages] == [
+        ("4821", "technician", "outdoor fan nahi chal raha"), ("4821", "agent", "Pehle capacitor check karo.")]
+
+
+def test_language_switch_tells_gemini_once():
+    fake = FakeConnector([])
+    def switch(lang):
+        def act(ws, events):
+            ws.send_text(json.dumps({"type": "control", "action": "language", "lang": lang}))
+        return act
+    run(fake, actions=[recv_until(lambda e: e.get("state") == "listening"),
+                       switch("en-IN"), switch("en-IN"), switch("xx"), switch("hi-IN"), send_audio, end])
+    told = fake.sessions[0].told
+    assert len(told) == 2
+    assert "switched his app to English" in told[0] and "switched his app to Hindi" in told[1]
+    assert fake.langs == ["hi-IN"]

@@ -64,6 +64,12 @@ LANGUAGE_LINES = {
     "en-IN": "Technician's language: Indian English. Reply in simple English.",
 }
 
+# Sent mid-session when he flips the Hindi | English switch on his phone.
+LANGUAGE_NOTES = {
+    "hi-IN": "The technician switched his app to Hindi. From your next reply on, " + LANGUAGE_LINES["hi-IN"],
+    "en-IN": "The technician switched his app to English. From your next reply on, reply in simple English.",
+}
+
 
 def build_config(resume_handle: str | None, job: dict, lang: str = "hi-IN") -> types.LiveConnectConfig:
     job_line = (

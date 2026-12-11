@@ -16,14 +16,16 @@ from .db import connect
 router = APIRouter(prefix="/supervisor", tags=["supervisor"])
 
 
-def list_escalations(limit: int = 50) -> list[dict]:
+def list_escalations(limit: int = 50, job_id: str | None = None) -> list[dict]:
+    """Newest first. With job_id, only that job's (the split-screen demo shows one visitor's job)."""
+    where, args = ("WHERE e.job_id = %s", (job_id, limit)) if job_id else ("", (limit,))
     with connect() as conn, conn.cursor() as cur:
         cur.execute(
-            """SELECT e.escalation_id, e.job_id, e.technician, e.reason, e.summary, e.status,
-                      e.created_at, e.accepted_at, j.appliance, j.customer_area
-               FROM escalations e JOIN job_cards j USING (job_id)
-               ORDER BY e.created_at DESC LIMIT %s""",
-            (limit,),
+            f"""SELECT e.escalation_id, e.job_id, e.technician, e.reason, e.summary, e.status,
+                       e.created_at, e.accepted_at, j.appliance, j.customer_area
+                FROM escalations e JOIN job_cards j USING (job_id)
+                {where} ORDER BY e.created_at DESC LIMIT %s""",
+            args,
         )
         rows = cur.fetchall()
     for r in rows:
@@ -47,8 +49,8 @@ def accept_escalation(escalation_id: str) -> dict:
 
 
 @router.get("/escalations")
-def get_escalations() -> list[dict]:
-    return list_escalations()
+def get_escalations(job_id: str | None = None) -> list[dict]:
+    return list_escalations(job_id=job_id)
 
 
 @router.post("/escalations/{escalation_id}/accept")

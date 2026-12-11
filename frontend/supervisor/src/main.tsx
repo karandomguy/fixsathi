@@ -18,6 +18,8 @@ type Escalation = {
 
 const API = (import.meta.env.VITE_API_BASE as string | undefined) ?? "";
 const POLL_MS = 2000;
+// "/console/?job=4821-ab12": only that job (the split-screen demo shows one visitor's job)
+const JOB = new URLSearchParams(location.search).get("job");
 
 const REASONS: Record<string, string> = {
   no_grounded_source: "Not in manual or tickets",
@@ -44,13 +46,13 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [seen, setSeen] = useState<Set<string> | null>(null);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
-  const [tab, setTab] = useState<"waiting" | "accepted" | "all">("waiting");
+  const [tab, setTab] = useState<"waiting" | "accepted" | "all">(JOB ? "all" : "waiting");
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 15000); return () => clearInterval(t); }, []);
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`${API}/supervisor/escalations`);
+      const res = await fetch(`${API}/supervisor/escalations${JOB ? `?job_id=${encodeURIComponent(JOB)}` : ""}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data: Escalation[] = await res.json();
       setRows(data);
@@ -108,7 +110,9 @@ function App() {
         <div className="page-head">
           <div>
             <h1>Escalations</h1>
-            <p className="sub">Field jobs where the assistant had no grounded answer and the technician agreed to bring in a senior engineer.</p>
+            <p className="sub">{JOB
+              ? <>Showing job <b>{JOB}</b> only. When the technician asks for a senior, the case lands here within 2 seconds.</>
+              : "Field jobs where the assistant had no grounded answer and the technician agreed to bring in a senior engineer."}</p>
           </div>
         </div>
 
@@ -159,9 +163,9 @@ function App() {
                   <div className="row-side">
                     <span className="time" title={new Date(r.created_at).toLocaleString()}>{timeAgo(r.created_at)}</span>
                     {r.status === "new" ? (
-                      <button className="btn" onClick={() => accept(r.escalation_id)}>Accept</button>
+                      <button className="btn" onClick={() => accept(r.escalation_id)}>Accept &amp; call {r.technician}</button>
                     ) : (
-                      <span className="accepted-label">Accepted{r.accepted_at ? ` · ${timeAgo(r.accepted_at)}` : ""}</span>
+                      <span className="accepted-label">Accepted · calling {r.technician}{r.accepted_at ? ` · ${timeAgo(r.accepted_at)}` : ""}</span>
                     )}
                   </div>
                 </li>

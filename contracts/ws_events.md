@@ -46,7 +46,10 @@ First message after connecting. On a reconnect, send the last `resume_handle` yo
 ```json
 {"type": "control", "action": "pause"}
 ```
-`action`: `pause` | `resume` | `end`.
+`action`: `pause` | `resume` | `end` | `language`.
+
+`language` carries `"lang": "hi-IN"` (Hindi, written in Roman letters) or `"en-IN"`, sent when the technician flips the
+Hindi | English switch. The agent replies in that language from its next answer on.
 
 ## Agent -> app (JSON)
 

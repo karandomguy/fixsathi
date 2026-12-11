@@ -32,7 +32,7 @@ AGENT_EVENTS = {
     "error": ["code", "message"],
 }
 
-CONTROL_ACTIONS = {"pause", "resume", "end"}
+CONTROL_ACTIONS = {"pause", "resume", "end", "language"}   # language: with "lang", hi-IN | en-IN
 STATUS_STATES = {"listening", "thinking", "speaking", "reconnecting", "paused", "ended"}
 SPEAKERS = {"technician", "agent"}
 SOURCE_TYPES = {"manual", "bulletin", "ticket"}

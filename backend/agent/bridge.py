@@ -18,7 +18,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 from google.genai import types
 
 from contracts.ws_events import MIC_SAMPLE_RATE_HZ
-from backend.agent.live import Connector
+from backend.agent.live import LANGUAGE_NOTES, Connector
 from backend.agent.store import Store
 from backend.agent.tools import AgentTools
 from backend.metrics.latency import TurnTimer, percentile
@@ -236,6 +236,9 @@ class Bridge:
         elif action == "end":
             self.ended = True
             return True
+        elif action == "language" and msg.get("lang") in LANGUAGE_NOTES and msg["lang"] != self.lang:
+            self.lang = msg["lang"]
+            await self.tell_gemini(LANGUAGE_NOTES[self.lang])
         return False
 
     # ------------------------------------------------------------------ Gemini -> phone
@@ -352,8 +355,12 @@ class Bridge:
     async def send_transcript(self, speaker: str, parts: list[str], final: bool) -> None:
         text = "".join(parts).strip()
         if text:
-            if final:   # the conversation in the backend log, for reviewing real sessions
+            if final:   # the conversation in the backend log, and in the job's saved chat history
                 log.info("[%s turn %s] %s: %s", self.session_id, self.turn_id, speaker, text)
+                try:
+                    await self.store.add_message(self.session_id, self.job["job_id"], speaker, text)
+                except Exception as e:  # noqa: BLE001  history is a nice-to-have; the call goes on
+                    log.warning("could not save the chat line: %s", e)
             await self.send({"type": "transcript", "turn_id": self.turn_id, "speaker": speaker,
                              "text": text, "final": final})
 

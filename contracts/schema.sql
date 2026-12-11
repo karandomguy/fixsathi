@@ -116,3 +116,16 @@ CREATE TABLE IF NOT EXISTS turns (
     tools           JSONB NOT NULL DEFAULT '[]',
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Chat history of a job, shown on the technician's phone and kept across reconnects.
+-- One row per final line. Tests, part orders and escalations come from their own tables;
+-- GET /jobs/{job_id}/timeline merges all of them in time order.
+CREATE TABLE IF NOT EXISTS messages (
+    id              BIGSERIAL PRIMARY KEY,
+    job_id          TEXT NOT NULL REFERENCES job_cards(job_id) ON DELETE CASCADE,
+    session_id      TEXT NOT NULL,
+    speaker         TEXT NOT NULL CHECK (speaker IN ('technician', 'agent')),
+    text            TEXT NOT NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS messages_job ON messages (job_id, id);

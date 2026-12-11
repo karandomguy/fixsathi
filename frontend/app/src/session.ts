@@ -93,6 +93,12 @@ export class Session {
     }
   }
 
+  /** Hindi | English switch: the agent replies in this language from its next answer on. */
+  setLanguage(lang: "hi-IN" | "en-IN"): void {
+    this.languageHint = lang;     // a reconnect starts in the new language too
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ type: "control", action: "language", lang }));
+  }
+
   close(): void {
     this.ended = true;
     window.clearTimeout(this.timer);
