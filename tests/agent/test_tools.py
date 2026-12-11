@@ -92,11 +92,28 @@ def test_new_gated_call_supersedes_pending():
     assert [e["tool"] for e in ev if e["type"] == "action_proposed"] == ["update_job_card", "escalate_to_senior"]
 
 
-def test_interruption_during_readback_cancels():
+def test_yes_spoken_over_the_readback_runs_the_action():
+    script = [heard("senior ko bhejo"), tool("escalate_to_senior", job_id="4821", summary="trips", reason="technician_request"),
+              done(), said("Should I send this to a senior"), audio(), interrupted(), heard("yes send it"),
+              said("Sending."), audio(), done()]
+    ev, _, store = go(script, "action_done")
+    d = done_event(ev)
+    assert d["ok"] and not d["cancelled"] and d["tool"] == "escalate_to_senior"
+    assert [w["confirming_transcript"] for w in gated_writes(store)] == ["yes send it"]
+
+
+def test_no_spoken_over_the_readback_cancels():
+    script = [heard("update karo"), tool("update_job_card", **JOB_UPDATE), done(), said("Job 4821"), audio(),
+              interrupted(), heard("nahi ruko"), said("Theek hai."), audio(), done()]
+    ev, _, store = go(script, "action_done")
+    assert done_event(ev)["result"]["reason"] == "technician_said_no" and gated_writes(store) == []
+
+
+def test_interruption_alone_writes_nothing():
     script = [heard("update karo"), tool("update_job_card", **JOB_UPDATE), done(), said("Job 4821"), audio(),
               interrupted()]
-    ev, _, store = go(script, "action_done")
-    assert done_event(ev)["result"]["reason"] == "interrupted" and gated_writes(store) == []
+    ev, _, store = go(script, "action_proposed", "interrupted")
+    assert gated_writes(store) == [] and not [e for e in ev if e["type"] == "action_done"]
 
 
 def test_repeat_call_after_yes_does_not_write_twice():

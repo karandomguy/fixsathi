@@ -5,13 +5,15 @@ from backend.agent.gates import classify_reply, readback, safety_steps
 
 
 @pytest.mark.parametrize("text", ["haan", "Haan ji", "theek hai, kar do", "ok", "yes please", "हाँ", "जी हाँ",
-                                  "ठीक है", "chalega", "Haan."])
+                                  "ठीक है", "chalega", "Haan.", "sure", "Yes, send it", "go ahead",
+                                  "yeah do it", "haan bhejo", "bhej do", "confirm"])
 def test_yes(text):
     assert classify_reply(text) == "yes"
 
 
 @pytest.mark.parametrize("text", ["nahi", "na", "ruko", "cancel it", "no", "नहीं", "मत करो",
-                                  "haan... nahi ruko", "theek hai par abhi mat"])
+                                  "haan... nahi ruko", "theek hai par abhi mat", "stop",
+                                  "no, don't send it", "yes... no wait, cancel"])
 def test_no_and_no_wins(text):
     assert classify_reply(text) == "no"
 
@@ -25,7 +27,8 @@ def test_short_tokens_count_only_alone():
     assert classify_reply("na") == "no"
     assert classify_reply("capacitor na ho to") == "unclear"   # "na" inside a sentence is not a no
     assert classify_reply("ok") == "yes"
-    assert classify_reply("ok wait karo") == "yes"             # "karo" is a whole yes word
+    assert classify_reply("ok karo") == "yes"                  # "karo" is a whole yes word
+    assert classify_reply("ok wait karo") == "no"              # "wait" holds it: never write on a maybe
 
 
 def test_readback_languages():

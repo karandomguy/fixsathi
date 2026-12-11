@@ -277,8 +277,12 @@ class AgentTools:
             self.timer = None
 
     async def on_interrupted(self) -> None:
+        # He spoke over the read-back. Usually that IS his answer ("yes, send it" before the
+        # question ends), so keep the action pending: his words are judged like any answer
+        # (yes runs it, no cancels, unclear is asked once more). Nothing runs without a yes.
         if self.readback_playing:
-            await self.cancel("interrupted")
+            log.info("technician spoke over the read-back; waiting for his words")
+        self.readback_playing = False
 
     async def on_agent_turn_complete(self) -> None:
         self.readback_playing = False

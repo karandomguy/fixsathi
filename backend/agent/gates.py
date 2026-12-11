@@ -9,16 +9,18 @@ import unicodedata
 # ------------------------------------------------------------------ 1. yes / no / unclear
 YES_WORDS = {
     # Latin
-    "haan", "han", "haa", "haanji", "yes", "yeah", "ok", "okay", "karo", "chalega",
+    "haan", "han", "haa", "haanji", "yes", "yeah", "yep", "yup", "sure", "ok", "okay", "confirm", "confirmed",
+    "karo", "chalega", "bhejo",
     # Devanagari
     "हाँ", "हां", "हा", "हाँजी", "करो", "चलेगा",
 }
 YES_PHRASES = {
-    ("ha", "ji"), ("theek", "hai"), ("thik", "hai"), ("sahi", "hai"), ("kar", "do"),
+    ("ha", "ji"), ("theek", "hai"), ("thik", "hai"), ("sahi", "hai"), ("kar", "do"), ("bhej", "do"),
+    ("go", "ahead"), ("do", "it"), ("send", "it"), ("please", "do"),
     ("जी", "हाँ"), ("ठीक", "है"), ("सही", "है"), ("कर", "दो"),
 }
 NO_WORDS = {
-    "nahi", "nahin", "nai", "na", "mat", "ruko", "no", "cancel",
+    "nahi", "nahin", "nai", "na", "mat", "ruko", "no", "cancel", "stop", "don", "dont", "wait",
     "नहीं", "नही", "ना", "मत", "रुको",
 }
 
@@ -51,7 +53,10 @@ def classify_reply(text: str) -> str:
     def counts(w: str) -> bool:
         return alone or not is_fragment(w)
 
-    has_no = any(w in NO_WORDS and counts(w) for w in ws)
+    # an English "no" that opens the reply is meant ("no, don't send it"); elsewhere it can be a fragment
+    opens_with_no = ws[0] == "no"
+
+    has_no = opens_with_no or any(w in NO_WORDS and counts(w) for w in ws)
     pairs = set(zip(ws, ws[1:]))
     has_yes = any(w in YES_WORDS and counts(w) for w in ws) or bool(pairs & YES_PHRASES)
     if has_no:

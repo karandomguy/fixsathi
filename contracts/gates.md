@@ -26,15 +26,17 @@ Gated tools: `create_parts_request`, `update_job_card`, `escalate_to_senior`
      confirming transcript, send `action_done` (ok), send Gemini a short text turn with the
      result ("Done: request PR-1042 raised").
    - **Unclear:** Gemini asks once more ("haan ya nahi?"); a second unclear answer cancels.
-   - **No / unclear twice / timeout (30 s) / interruption during the read-back / a new tool
-     call:** cancel, send `action_done` with `cancelled: true` and the reason, tell Gemini.
+   - **No / unclear twice / timeout (30 s) / a new tool call:** cancel, send `action_done` with
+     `cancelled: true` and the reason, tell Gemini.
+   - **Speaking over the read-back** does not cancel: what he says is his answer and is judged
+     like any other ("yes, send it" before the question ends runs the action).
 5. Only one pending action at a time.
 
 ### Word lists (start here; add misheard forms found in real transcripts)
 | | Latin | Devanagari |
 | --- | --- | --- |
-| Yes | haan, han, haa, haanji, ha ji, yes, yeah, ok, okay, theek hai, thik hai, sahi hai, kar do, karo, chalega | हाँ, हां, हा, हाँजी, जी हाँ, ठीक है, सही है, कर दो, करो, चलेगा |
-| No | nahi, nahin, nai, na, mat, ruko, no, cancel | नहीं, नही, ना, मत, रुको |
+| Yes | haan, han, haa, haanji, ha ji, yes, yeah, yep, yup, sure, ok, okay, confirm, theek hai, thik hai, sahi hai, kar do, karo, chalega, bhejo, bhej do, go ahead, do it, send it | हाँ, हां, हा, हाँजी, जी हाँ, ठीक है, सही है, कर दो, करो, चलेगा |
+| No | nahi, nahin, nai, na, mat, ruko, no, cancel, stop, don't, wait (a reply that starts with "no" is no) | नहीं, नही, ना, मत, रुको |
 
 Note "ha" (bare) is deliberately not on the yes list: too often a fragment. Single-letter
 and two-letter tokens only count when they are the whole reply ("na", "ha").
