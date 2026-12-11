@@ -273,7 +273,28 @@ def test_unclear_part_is_refused_with_the_list():
     finally:
         app.state.parts = None
     err = gs.tool_responses[0].response["error"]
-    assert err.startswith("Unknown part 'capacitor'") and "CAP-2.5 (Fan capacitor 2.5 uF)" in err
+    assert err.startswith("Not a stock answer") and "CAP-2.5 (Fan capacitor 2.5 uF)" in err
+
+
+def test_failed_test_settles_an_ambiguous_part():
+    """'capacitor' alone after a FAILed fan_capacitor test means the fan capacitor."""
+    from backend.main import app
+    app.state.parts = CATALOGUE
+    seen = []
+
+    def stock(part_code, location):
+        seen.append(part_code)
+        return T.check_part_stock(part_code, location)
+    test = [heard("0.3 aaya"), tool("record_test_result", job_id="4821", test="fan_capacitor", value=0.3,
+                                    unit="uF", rated_value=2.5), done(), said("FAIL"), audio(), done()]
+    ask = [heard("stock?"), tool("check_part_stock", part_code="capacitor", location="HSR"), done(),
+           said("van mein hai"), audio(), done()]
+    try:
+        go(test + ask, "test_result", "status", "status", "status", "status", "status",
+           tools={"check_part_stock": stock})
+    finally:
+        app.state.parts = None
+    assert seen == ["CAP-2.5"]
 
 
 def types_in_order(ev, *names):

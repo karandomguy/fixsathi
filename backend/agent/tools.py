@@ -49,6 +49,7 @@ class AgentTools:
         self.done_actions: dict[str, dict] = {}   # (tool, params) key -> result, stops double writes
         self.stock_seen: dict[str, dict] = {}     # part_code -> stock result from check_part_stock
         self.has_pending = False                  # mirror of sessions.pending_action, for the bridge
+        self.failed_tests: list[str] = []         # names of tests that FAILed this session (part hints)
 
     # ------------------------------------------------------------------ helpers
     async def run_action(self, name: str, params: dict) -> dict:
@@ -72,10 +73,15 @@ class AgentTools:
         """Map Gemini's part code or part name to a catalogue code. Returns an error text or None."""
         if not self.parts or "part_code" not in args:
             return None
-        code = resolve_part_code(str(args["part_code"]), self.parts)
+        asked = str(args["part_code"])
+        code = resolve_part_code(asked, self.parts)
+        if code is None and self.failed_tests:
+            # "capacitor" alone is ambiguous; the failed test ("fan_capacitor") says which one
+            code = resolve_part_code(asked + " " + self.failed_tests[-1].replace("_", " "), self.parts)
         if code is None:
             known = ", ".join(f"{c} ({n})" for c, n in sorted(self.parts.items()))
-            return f"Unknown part {args['part_code']!r}. Use one of: {known}."
+            return (f"Not a stock answer: the part {asked!r} is not clear. Stock was NOT checked. "
+                    f"Call again with one of these codes: {known}.")
         args["part_code"] = code
         return None
 
@@ -139,6 +145,8 @@ class AgentTools:
         res = await self.run_action("record_test_result", params)
         # the verdict always comes from the one shared rule, whatever the action returned
         res["verdict"] = T.verdict_for(float(res["value"]), float(res["rated_value"]))
+        if res["verdict"] == "FAIL":
+            self.failed_tests.append(str(res.get("test", "")))
         await self.b.store.audit(self.b.session_id, params["job_id"], "record_test_result", params, res,
                                  False, None)
         await self.b.send({"type": "test_result", **{k: res[k] for k in (
