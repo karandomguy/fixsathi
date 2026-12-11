@@ -64,11 +64,12 @@ def classify_reply(text: str) -> str:
 
 
 # ------------------------------------------------------------------ 2. read-back sentences
-def readback(tool: str, params: dict, lang: str = "hi-IN") -> str:
+def readback(tool: str, params: dict, lang: str = "hi-IN", part_name: str | None = None) -> str:
     """The sentence the agent says before a gated write. Plain, specific, ends with a yes/no ask."""
     job = params.get("job_id", "")
     if tool == "create_parts_request":
-        q, part, src = params.get("quantity", 1), params.get("part_code", ""), params.get("source_location", "")
+        q, src = params.get("quantity", 1), params.get("source_location", "")
+        part = part_name or params.get("part_code", "")
         return {"en-IN": f"Raise a request for {q} x {part} from {src} on job {job}? Yes or no?",
                 "ta-IN": f"Job {job}-ku {src}-la irundhu {q} {part} request podava? Aama illa?",
                 }.get(lang, f"{src} se {q} {part} job {job} pe chadhaun? Haan ya nahi?")
@@ -86,6 +87,24 @@ def readback(tool: str, params: dict, lang: str = "hi-IN") -> str:
 
 # ------------------------------------------------------------------ 3. safety steps
 FLAMMABLE = {"R32", "R290"}
+
+# A step that touches these is electrical or refrigerant work, whatever kind Gemini gave it.
+ELECTRICAL_WORDS = ("capacitor", "capacitance", "wire", "wiring", "terminal", "pcb", "board", "contactor",
+                    "relay", "winding", "motor", "compressor", "voltage", "volt", "current", "fuse",
+                    "connector", "multimeter", "clamp meter", "कैपेसिटर", "तार", "वायर", "मोटर",
+                    "கேபாசிட்டர்", "வயர்")
+REFRIGERANT_WORDS = ("refrigerant", "gas", "leak", "braz", "weld", "pressure", "gauge", "charging",
+                     "recharge", "vacuum", "flare", "r32", "r290", "r410", "r22", "गैस", "லீக்", "கேஸ்")
+
+
+def effective_kind(kind: str, text: str) -> str:
+    """Never weaker than what the words say: refrigerant > electrical > check."""
+    t = text.lower()
+    if kind == "refrigerant" or any(w in t for w in REFRIGERANT_WORDS):
+        return "refrigerant"
+    if kind == "electrical" or any(w in t for w in ELECTRICAL_WORDS):
+        return "electrical"
+    return kind
 
 
 def safety_steps(kind: str, refrigerant: str, safety_sent: bool) -> list[str]:

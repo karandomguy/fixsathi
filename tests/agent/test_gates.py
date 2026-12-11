@@ -45,3 +45,12 @@ def test_safety_rule():
     assert safety_steps("refrigerant", "R32", safety_sent=True)[0].startswith("R32")   # every refrigerant step
     assert "Recover the refrigerant" in safety_steps("refrigerant", "R410A", safety_sent=True)[1]
     assert len(safety_steps("electrical", "R410A", safety_sent=False)) == 2
+
+
+def test_effective_kind_never_weaker_than_words():
+    from backend.agent.gates import effective_kind
+    assert effective_kind("check", "Check outdoor fan capacitor value.") == "electrical"
+    assert effective_kind("check", "Gas pressure dekho") == "refrigerant"
+    assert effective_kind("electrical", "R32 leak test karo") == "refrigerant"
+    assert effective_kind("check", "Fan blade haath se ghumao") == "check"
+    assert effective_kind("check", "कैपेसिटर देखो") == "electrical"

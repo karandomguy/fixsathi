@@ -50,6 +50,7 @@ class Bridge:
         self.said: list[str] = []
         self.heard_done = False           # technician's part of this turn already finalised
         self.held: collections.deque[bytes] = collections.deque(maxlen=HOLD_CHUNKS)
+        self.notes: list[str] = []        # system notes waiting for the agent to finish its turn
 
     # ------------------------------------------------------------------ sending to the phone
     async def send(self, event: dict) -> None:
@@ -64,7 +65,17 @@ class Bridge:
             await self.send({"type": "status", "state": state})
 
     async def tell_gemini(self, text: str) -> None:
-        """A short system note to Gemini as a text turn (gate results, cancellations)."""
+        """A short system note to Gemini as a text turn (gate results, cancellations).
+
+        While the agent is answering, the note waits for the end of its turn, so it does not
+        cut the agent off mid-sentence.
+        """
+        if self.in_turn:
+            self.notes.append(text)
+            return
+        await self.send_note(text)
+
+    async def send_note(self, text: str) -> None:
         if self.gemini is None:
             return
         try:
@@ -282,3 +293,5 @@ class Bridge:
             await self.send_transcript("agent", self.said, final=True)
             self.in_turn = False
         await self.set_status("paused" if self.paused else "listening")
+        while self.notes:
+            await self.send_note(self.notes.pop(0))

@@ -169,8 +169,10 @@ def test_no_parts_request_before_a_failed_test():
                done()]
     test = [heard("0.3 aaya"), tool("record_test_result", job_id="4821", test="fan_capacitor", value=0.3,
                                     unit="uF", rated_value=2.5), done(), said("FAIL hai"), audio(), done()]
+    stock = [heard("van mein hai?"), tool("check_part_stock", part_code="CAP-2.5", location="HSR"), done(),
+             said("haan"), audio(), done()]
     ask = [heard("ab mangwao"), tool("create_parts_request", **PARTS), done(), said("..."), audio(), done()]
-    ev, gs, store = go(blocked + test + ask, "action_proposed")
+    ev, gs, store = go(blocked + test + stock + ask, "action_proposed")
     assert gs.tool_responses[0].response["error"].startswith("Blocked: no failed test")
     tr = [e for e in ev if e["type"] == "test_result"][0]
     assert tr["verdict"] == "FAIL" and tr["value"] == 0.3
@@ -185,6 +187,34 @@ def test_passing_test_does_not_unlock_parts():
     ev, gs, _ = go(test + ask, "test_result", "status", "status", "status", "status")
     assert gs.tool_responses[-1].response["error"].startswith("Blocked")
     assert "action_proposed" not in [e["type"] for e in ev]
+
+
+def test_parts_request_needs_a_stock_check_and_reads_the_part_name():
+    test = [heard("0.3 aaya"), tool("record_test_result", job_id="4821", test="fan_capacitor", value=0.3,
+                                    unit="uF", rated_value=2.5), done(), said("FAIL"), audio(), done()]
+    invented = [heard("mangwao"), tool("create_parts_request", **{**PARTS, "part_code": "CAP-2.5UF-FAN"}), done(),
+                said("..."), audio(), done()]
+    stock = [heard("stock dekho"), tool("check_part_stock", part_code="CAP-2.5", location="HSR"), done(),
+             said("van mein hai"), audio(), done()]
+    ask = [heard("mangwao"), tool("create_parts_request", **PARTS), done(), said("..."), audio(), done()]
+    ev, gs, _ = go(test + invented + stock + ask, "action_proposed")
+    assert gs.tool_responses[1].response["error"].startswith("Blocked: this part code")
+    p = [e for e in ev if e["type"] == "action_proposed"][0]
+    assert p["readback"] == "Van: Ravi se 1 Fan capacitor 2.5 uF job 4821 pe chadhaun? Haan ya nahi?"
+
+
+def test_capacitor_step_sent_as_check_still_gets_safety():
+    ev, gs, _ = go([heard("kya karun"), tool("show_step", text="Check outdoor fan capacitor value.", kind="check"),
+                    done()], "step")
+    order = [(e["type"], e.get("kind")) for e in ev if e["type"] in ("safety", "step")]
+    assert order == [("safety", None), ("step", "electrical")]
+    assert gs.tool_responses[0].response["safety_first"][0] == "Switch off and isolate power"
+
+
+def test_gate_result_waits_for_the_agent_to_finish():
+    """The note about the yes is sent after the agent's turn ends, never mid-sentence."""
+    ev, gs, store = go(propose() + [heard("haan"), said("Theek hai"), audio()], "action_done")
+    assert gated_writes(store) and gs.told == []          # agent still talking: note held back
 
 
 def types_in_order(ev, *names):

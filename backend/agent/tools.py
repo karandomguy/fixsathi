@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any, Callable
 from google.genai import types
 
 from contracts import tools as T
-from backend.agent.gates import classify_reply, readback, safety_steps
+from backend.agent.gates import classify_reply, effective_kind, readback, safety_steps
 
 if TYPE_CHECKING:
     from backend.agent.bridge import Bridge
@@ -30,6 +30,8 @@ log = logging.getLogger("fixsathi.tools")
 
 CONFIRM_TIMEOUT_S = 30
 NOT_GROUNDED = "No grounded answer. Do not guess. Offer escalation to a senior engineer."
+STOCK_FIRST = ("Blocked: this part code did not come from check_part_stock in this session. Call "
+               "check_part_stock first and use the part_code and location it returns.")
 TEST_FIRST = ("Blocked: no failed test reading in this session. Do not propose a part from a symptom "
               "or error code. Ask for the test that confirms the cause and record it with record_test_result.")
 
@@ -43,6 +45,7 @@ class AgentTools:
         self.readback_playing = False      # the agent is speaking a read-back
         self.timer: asyncio.Task | None = None
         self.done_actions: dict[str, dict] = {}   # (tool, params) key -> result, stops double writes
+        self.stock_seen: dict[str, dict] = {}     # part_code -> stock result from check_part_stock
 
     # ------------------------------------------------------------------ helpers
     async def run_action(self, name: str, params: dict) -> dict:
@@ -75,7 +78,10 @@ class AgentTools:
                 return await self.record_test(args)
             if name == "check_part_stock":
                 args.setdefault("location", self.b.job.get("customer_area", ""))
-                return {"result": await self.run_action(name, args)}
+                res = await self.run_action(name, args)
+                if res.get("part_code") and res.get("quantity", 0) > 0:
+                    self.stock_seen[res["part_code"]] = res
+                return {"result": res}
             return await self.propose(name, self.with_job(name, args))
         except TypeError as e:          # Gemini sent wrong or missing arguments
             return {"error": f"bad arguments for {name}: {e}"}
@@ -98,6 +104,7 @@ class AgentTools:
         text, kind = str(args.get("text", "")).strip(), args.get("kind")
         if kind not in T.STEP_KINDS or not text:
             return {"error": "show_step needs text and kind in check, electrical, refrigerant"}
+        kind = effective_kind(kind, text)
         st = await self.state()
         steps = safety_steps(kind, self.b.job.get("refrigerant", ""), st["safety_sent"])
         if steps:
@@ -124,8 +131,11 @@ class AgentTools:
         key = _key(tool, params)
         if key in self.done_actions:     # Gemini repeated a call that already ran after a yes
             return {"status": "already_done", "result": self.done_actions[key]}
-        if tool == "create_parts_request" and not await self.b.store.has_failed_test(self.b.session_id):
-            return {"error": TEST_FIRST}
+        if tool == "create_parts_request":
+            if not await self.b.store.has_failed_test(self.b.session_id):
+                return {"error": TEST_FIRST}
+            if params.get("part_code") not in self.stock_seen:
+                return {"error": STOCK_FIRST}
         st = await self.state()
         pending = st["pending_action"]
         if pending and _key(pending["tool"], pending["params"]) == key:
@@ -133,7 +143,9 @@ class AgentTools:
         if pending:
             await self.cancel("superseded")
         action = {"action_id": "a_" + uuid.uuid4().hex[:8], "tool": tool, "params": params,
-                  "readback": readback(tool, params, self.b.lang), "proposed_at": time.time()}
+                  "readback": readback(tool, params, self.b.lang,
+                                       self.stock_seen.get(params.get("part_code"), {}).get("part_name")),
+                  "proposed_at": time.time()}
         await self.b.store.set_pending(self.b.session_id, action, 0)
         await self.b.send({"type": "action_proposed", "action_id": action["action_id"], "tool": tool,
                            "params": params, "readback": action["readback"]})

@@ -182,8 +182,9 @@ DECLARATIONS = [
         "name": "show_step",
         "description": "Show the ONE instruction the technician should do now, in big text. Call it BEFORE "
                        "you say the step. If the response has safety_first, read those safety steps aloud "
-                       "first, then the step. kind: check (look/measure, no live parts), electrical "
-                       "(touching wiring, capacitor, PCB), refrigerant (gas, brazing, piping).",
+                       "first, then the step. kind: check (look or listen only, no touching parts), electrical "
+                       "(touching or measuring wiring, capacitor, motor, PCB), refrigerant (gas, brazing, "
+                       "piping, pressure). Measuring a capacitor is electrical.",
         "parameters": {"type": "OBJECT", "properties": {
             "text": {"type": "STRING", "description": "Short instruction, max 8 words, technician's language."},
             "kind": {"type": "STRING", "enum": ["check", "electrical", "refrigerant"]}},
@@ -209,8 +210,10 @@ DECLARATIONS = [
     },
     {
         "name": "create_parts_request",
-        "description": "Raise a parts request for the job. The system reads it back and waits for the "
-                       "technician's yes; you will be told the result. Do not call it again for the same part.",
+        "description": "Raise a parts request for the job, only after a FAIL test result and after "
+                       "check_part_stock: use the part_code and location it returned. The system reads it "
+                       "back and waits for the technician's yes; you will be told the result. Do not call "
+                       "it again for the same part.",
         "parameters": {"type": "OBJECT", "properties": {
             "job_id": {"type": "STRING"}, "part_code": {"type": "STRING"},
             "quantity": {"type": "INTEGER"},

@@ -85,3 +85,10 @@ no `create_parts_request` happens before a FAIL.
 - **The agent writes `audit_log`** for every tool write (`record_test_result` with
   `confirmed_by_voice = false`; gated tools with `true` and the confirming transcript).
   Feature D's functions do not write `audit_log` themselves.
+- **Step kind is never weaker than its words.** A step that mentions a capacitor, wiring, motor,
+  PCB etc. is treated as `electrical`; gas, leak, brazing, pressure etc. as `refrigerant`, even if
+  Gemini sent `check` (first real run: "Check outdoor fan capacitor value" came as `check`).
+- **Stock before parts.** `create_parts_request` is refused unless its `part_code` came from a
+  `check_part_stock` result in this session (first real run: Gemini invented a part code).
+  The read-back names the part ("Fan capacitor 2.5 uF"), not the code.
+- **System notes wait for the agent's turn to end**, so a gate result never cuts the agent off.
