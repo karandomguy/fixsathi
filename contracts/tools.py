@@ -102,7 +102,7 @@ def search_knowledge(query: str, top_k: int = 3) -> SearchResult:
     """Search manuals, bulletins and past tickets. Works for Hinglish/Tanglish queries."""
     chunks = [
         Chunk(source_type="manual", title="Midea XTREME ONOFF R32 service manual (mock stub)",
-              section="5.2 Field maintenance: Condenser (Outdoor) fan will not start",
+              section="Field maintenance: Condenser (Outdoor) fan will not start",
               text="Condenser (Outdoor) fan will not start. Shorted or open capacitor: check "
                    "capacitor with tester (rated value on the capacitor label). Shorted or "
                    "grounded fan motor: check resistance with multimeter. Faulty magnetic "

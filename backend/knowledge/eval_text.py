@@ -34,8 +34,9 @@ OFF_TOPIC = [
 
 
 def hit(expected: str, chunks: list[dict]) -> bool:
+    """Same rule as the voice eval (eval/runner/run.py): either name contains the other."""
     e = expected.strip().lower()
-    return any(e == c["section"].lower() or c["section"].lower().startswith(e + " (part") for c in chunks)
+    return bool(e) and any(e in c["section"].lower() or c["section"].lower() in e for c in chunks)
 
 
 def suggest_threshold(answerable: list[float], off_topic: list[float]) -> float:

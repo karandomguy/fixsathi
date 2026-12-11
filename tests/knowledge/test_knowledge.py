@@ -40,6 +40,8 @@ def test_headings():
     assert not is_heading("Step 1: Check the fan capacitor with a capacitance meter. Rated value 2.5 uF.")
     assert not is_heading("Always disconnect power before servicing.")
     assert not is_heading("230 V / 50 Hz / 1 Ph")
+    assert not is_heading("5. Using the vacuum pump, evacuate the system for")     # a step, not a title
+    assert is_heading("2.14 Leak detection methods") and is_heading("8. Check Procedures")
 
 
 def test_manual_sections_keep_names_and_the_fan_flow_whole():

@@ -6,7 +6,7 @@
 
     {"after_ms": 2500, "event": {"type": "transcript", "turn_id": 1, "speaker": "technician", "text": "1.5 ton AC, outdoor fan nahi chal raha, compressor chal raha hai", "final": true}},
     {"after_ms": 100, "event": {"type": "status", "state": "thinking"}},
-    {"after_ms": 400, "event": {"type": "source", "turn_id": 1, "source_type": "manual", "title": "Midea XTREME ONOFF R32 service manual", "section": "5.2 Field maintenance: Condenser (Outdoor) fan will not start", "snippet": "Shorted or open capacitor: check capacitor with tester. Shorted or grounded fan motor: check resistance with multimeter. Faulty magnetic contactor for fan. Loose connections. Low voltage.", "score": 0.84}},
+    {"after_ms": 400, "event": {"type": "source", "turn_id": 1, "source_type": "manual", "title": "Midea XTREME ONOFF R32 service manual", "section": "Field maintenance: Condenser (Outdoor) fan will not start", "snippet": "Shorted or open capacitor: check capacitor with tester. Shorted or grounded fan motor: check resistance with multimeter. Faulty magnetic contactor for fan. Loose connections. Low voltage.", "score": 0.84}},
     {"after_ms": 50, "event": {"type": "source", "turn_id": 1, "source_type": "ticket", "title": "Past ticket T-118", "section": "T-118", "snippet": "Capacitor read 0.4 uF vs 2.5 uF; replaced capacitor; motor OK.", "score": 0.71}},
     {"after_ms": 200, "event": {"type": "safety", "turn_id": 1, "refrigerant": "R32", "steps": ["Switch off and isolate power", "Wait 3 minutes for capacitors to discharge", "R32 is flammable: no flame or spark nearby"]}, "audio_out": true},
     {"after_ms": 1500, "event": {"type": "step", "turn_id": 1, "text": "Fan capacitor check karo", "kind": "electrical"}},

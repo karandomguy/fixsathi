@@ -36,7 +36,13 @@ def is_heading(line: str) -> bool:
     s = line.strip()
     if not s or len(s) > 75 or s.endswith((".", ",", ";")) or sum(c.isdigit() for c in s) > len(s) / 2:
         return False
-    return bool(HEADING.match(s)) and bool(WORD.search(s))
+    if not (HEADING.match(s) and WORD.search(s)):
+        return False
+    # "5. Using the vacuum pump, evacuate the system for" is a procedure step, not a heading:
+    # a single-number heading is a short title; "2.14 Leak detection methods" may be longer
+    if re.match(r"^\d{1,2}\.?\s", s) and (len(s.split()) > 6 or "," in s):
+        return False
+    return True
 
 
 def split_sections(pages: list[str]) -> list[tuple[str, str]]:
@@ -145,9 +151,14 @@ def chunk_tickets(jsonl: str) -> list[Chunk]:
 
 # ------------------------------------------------------------------ everything in data/
 def load_all(data_dir: Path) -> list[Chunk]:
+    from backend.knowledge.fault_tables import fault_table_chunks
     chunks: list[Chunk] = []
     for pdf in sorted(data_dir.glob("*.pdf")):
-        chunks += chunk_manual_pages(read_pdf_pages(pdf), manual_title(pdf))
+        title = manual_title(pdf)
+        table_chunks, table_pages = fault_table_chunks(pdf)     # one chunk per symptom row
+        chunks += [Chunk("manual", title, section, text) for section, text in table_chunks]
+        pages = [p if i not in table_pages else "" for i, p in enumerate(read_pdf_pages(pdf))]
+        chunks += chunk_manual_pages(pages, title)
     for md in sorted(data_dir.glob("bulletin*.md")):
         chunks += chunk_bulletin(md.read_text(encoding="utf-8"))
     tickets = data_dir / "tickets.jsonl"
