@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, WebSocket
@@ -30,6 +31,17 @@ def _deps():
     return app.state.connector, app.state.store
 
 
+def _actions() -> dict:
+    """Real tool code that replaces contract stubs. SEARCH=db once scripts/ingest.py has run."""
+    if app.state.actions is not None:
+        return app.state.actions
+    acts = {}
+    if os.getenv("SEARCH", "stub") == "db":
+        from backend.knowledge.search import search_knowledge
+        acts["search_knowledge"] = search_knowledge
+    return acts
+
+
 @app.get("/health")
 def health() -> dict:
     return {"ok": True}
@@ -38,4 +50,4 @@ def health() -> dict:
 @app.websocket("/ws/session")
 async def ws_session(ws: WebSocket) -> None:
     connector, store = _deps()
-    await Bridge(ws, connector, store, app.state.actions, app.state.confirm_timeout_s).run()
+    await Bridge(ws, connector, store, _actions(), app.state.confirm_timeout_s).run()
