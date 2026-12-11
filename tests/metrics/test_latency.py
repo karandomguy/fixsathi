@@ -33,15 +33,35 @@ def test_rms():
     assert rms(QUIET) < 100 < 1000 < rms(LOUD)
 
 
-def test_vad_end_is_the_start_when_gemini_sends_it():
+def test_earlier_signal_wins_energy_case():
+    """Speech ended at 1.0 s; Gemini's signal came late at 2.0 s: the start is 1.0 s (honest, slower)."""
     c = Clock(); t = TurnTimer(c)
     c.t = 1.0; t.feed_mic(LOUD)
     c.t = 2.0; t.on_vad_end()
     c.t = 2.8; t.add_tool("search_knowledge", 210)
     c.t = 3.1
     row = t.first_audio()
-    assert row == {"first_audio_ms": 1100, "start_source": "gemini_vad", "had_tool_call": True,
+    assert row == {"first_audio_ms": 2100, "start_source": "energy", "had_tool_call": True,
                    "tools": [{"name": "search_knowledge", "ms": 210}]}
+
+
+def test_earlier_signal_wins_gemini_case():
+    """Loud street noise after speech pushes the energy end later: Gemini's signal is used."""
+    c = Clock(); t = TurnTimer(c)
+    c.t = 1.0; t.on_vad_end()
+    c.t = 1.6; t.feed_mic(LOUD)            # a horn after he stopped talking
+    c.t = 2.2
+    row = t.first_audio()
+    assert row["start_source"] == "gemini_vad" and row["first_audio_ms"] == 1200
+
+
+def test_late_gemini_signal_cannot_flatter():
+    """The real 14 ms case: speech ended at 13.2 s, Gemini signalled at 14.84 s, audio at 14.85 s."""
+    c = Clock(); t = TurnTimer(c)
+    c.t = 13.2; t.feed_mic(LOUD)
+    c.t = 14.84; t.on_vad_end()
+    c.t = 14.85
+    assert t.first_audio()["first_audio_ms"] == 1650
 
 
 def test_energy_fallback_ignores_street_noise():
@@ -88,7 +108,7 @@ def test_bridge_sends_latency_and_stores_the_turn():
         ws.send_bytes(LOUD)
     ev = run(fake, store, actions=[speak, recv_until(lambda e: e["type"] == "latency"), end])
     lat = [e for e in ev if e["type"] == "latency"][0]
-    assert lat["start_source"] == "gemini_vad" and lat["had_tool_call"] is True
+    assert lat["start_source"] in ("gemini_vad", "energy") and lat["had_tool_call"] is True
     assert lat["tools"][0]["name"] == "search_knowledge" and lat["p50_ms"] == lat["first_audio_ms"]
     [row] = store.turns
     assert row["first_audio_ms"] == lat["first_audio_ms"] and row["turn_id"] == lat["turn_id"] == 1
@@ -96,4 +116,4 @@ def test_bridge_sends_latency_and_stores_the_turn():
     with TestClient(app) as c:
         app.state.store = store
         m = c.get("/metrics/latency").json()
-    assert m["all"]["turns"] == 1 and m["with_tool_call"]["turns"] == 1 and m["start_source"]["gemini_vad"] == 1
+    assert m["all"]["turns"] == 1 and m["with_tool_call"]["turns"] == 1 and sum(m["start_source"].values()) == 1

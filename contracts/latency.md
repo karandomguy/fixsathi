@@ -3,11 +3,15 @@
 The judges asked for live p50/p95. This is the exact definition we quote with the numbers.
 
 ## Per agent turn, measured on the backend
-- **Start (end of the technician's speech):** the moment Gemini signals end of user speech
-  (`voice_activity_detection_signal` / `voice_activity` in the Live API server messages).
-  Fallback only if Gemini sends no signal for that turn: the last 40 ms mic frame whose
-  energy is above the noise floor measured in the session's first 2 seconds. Log which
-  method was used (`start_source`: `gemini_vad` | `energy`).
+- **Start (end of the technician's speech):** the EARLIER of two signals, and log which one
+  was used (`start_source`: `gemini_vad` | `energy`):
+  - Gemini's end-of-user-speech signal (`voice_activity` / `voice_activity_detection_signal`);
+  - the last 40 ms mic frame whose energy is above 3x the noise floor measured in the
+    session's first 2 seconds.
+  Why the earlier one: the first real run showed Gemini sometimes sends its signal late (a
+  barge-in turn measured 14 ms against ~1.6 s real). Taking the earlier start can only make
+  our number worse, never flattering. Street noise cannot make it flattering either: noise
+  pushes the energy end later, so the Gemini signal is used.
   Why not plain energy: in the traffic-noise demo, noise looks like speech, which would
   move the start later and make latency look better than it is.
 - **End:** the first reply audio chunk from Gemini reaching the backend.

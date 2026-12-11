@@ -217,6 +217,31 @@ def test_gate_result_waits_for_the_agent_to_finish():
     assert gated_writes(store) and gs.told == []          # agent still talking: note held back
 
 
+def test_yes_is_heard_when_gemini_stays_silent(monkeypatch):
+    """Second real run: after the read-back Gemini waited quietly; the yes must still count."""
+    from backend.agent import bridge
+    monkeypatch.setattr(bridge, "SETTLE_AFTER_SPEECH_S", 0.05)
+    from tests.metrics.test_latency import vad_end
+    ev, gs, store = go(propose() + [heard("हां, कर दो।"), vad_end()], "action_done")
+    assert done_event(ev)["ok"] and gated_writes(store)[0]["confirming_transcript"] == "हां, कर दो।"
+    assert any("said yes" in t for t in gs.told)          # Gemini is told, so it can speak the result
+
+
+def test_words_settle_without_any_signal(monkeypatch):
+    from backend.agent import bridge
+    monkeypatch.setattr(bridge, "SETTLE_AFTER_WORDS_S", 0.05)
+    ev, _, store = go(propose() + [heard("nahi")], "action_done")
+    assert done_event(ev)["result"]["reason"] == "technician_said_no" and gated_writes(store) == []
+
+
+def test_late_words_still_win(monkeypatch):
+    """'haan' then 'nahi ruko' arriving before the settle time ends: no wins."""
+    from backend.agent import bridge
+    monkeypatch.setattr(bridge, "SETTLE_AFTER_WORDS_S", 0.2)
+    ev, _, store = go(propose() + [heard("haan... "), heard("nahi ruko")], "action_done")
+    assert done_event(ev)["result"]["reason"] == "technician_said_no"
+
+
 def types_in_order(ev, *names):
     seq = [e["type"] for e in ev if e["type"] in names]
     return seq[:len(names)] == list(names)

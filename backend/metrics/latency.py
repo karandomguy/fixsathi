@@ -1,8 +1,7 @@
 """Per-turn latency, exactly as contracts/latency.md defines it (card C). Owner: Karan.
 
-start = end of the technician's speech: Gemini's voice-activity end signal when it sends one
-        (start_source "gemini_vad"), else the last mic frame louder than the session's noise
-        floor ("energy").
+start = end of the technician's speech: the EARLIER of Gemini's voice-activity end signal
+        ("gemini_vad") and the last mic frame louder than the session's noise floor ("energy").
 end   = the first reply audio chunk from Gemini reaching the backend.
 A turn the technician did not start by speaking (a reply to a system note) is not counted.
 """
@@ -68,12 +67,13 @@ class TurnTimer:
     def first_audio(self) -> dict | None:
         """Call on the first reply audio of a turn. Returns the row to store, or None if not counted."""
         now = self.clock()
-        if self.vad_end is not None and self.vad_end > self.last_recorded:
-            start, source = self.vad_end, "gemini_vad"
-        elif self.last_voiced is not None and self.last_voiced > self.last_recorded:
-            start, source = self.last_voiced, "energy"
-        else:
+        # The earlier signal wins: Gemini can send its end-of-speech signal late (seen on a
+        # barge-in turn, 14 ms "latency"), and a late start would make us look faster than we are.
+        found = [(t, s) for t, s in ((self.vad_end, "gemini_vad"), (self.last_voiced, "energy"))
+                 if t is not None and t > self.last_recorded]
+        if not found:
             return None                      # no technician speech since the last counted turn
+        start, source = min(found)
         self.last_recorded = now
         return {"first_audio_ms": max(0, round((now - start) * 1000)), "start_source": source,
                 "had_tool_call": bool(self.tools), "tools": list(self.tools)}

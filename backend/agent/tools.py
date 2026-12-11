@@ -46,6 +46,7 @@ class AgentTools:
         self.timer: asyncio.Task | None = None
         self.done_actions: dict[str, dict] = {}   # (tool, params) key -> result, stops double writes
         self.stock_seen: dict[str, dict] = {}     # part_code -> stock result from check_part_stock
+        self.has_pending = False                  # mirror of sessions.pending_action, for the bridge
 
     # ------------------------------------------------------------------ helpers
     async def run_action(self, name: str, params: dict) -> dict:
@@ -147,6 +148,7 @@ class AgentTools:
                                        self.stock_seen.get(params.get("part_code"), {}).get("part_name")),
                   "proposed_at": time.time()}
         await self.b.store.set_pending(self.b.session_id, action, 0)
+        self.has_pending = True
         await self.b.send({"type": "action_proposed", "action_id": action["action_id"], "tool": tool,
                            "params": params, "readback": action["readback"]})
         self.readback_playing = True
@@ -170,6 +172,7 @@ class AgentTools:
     async def resume_pending(self) -> None:
         """After a reconnect: restart the timer for an action proposed before the drop."""
         pending = (await self.state())["pending_action"]
+        self.has_pending = bool(pending)
         if pending:
             left = self.confirm_timeout_s - (time.time() - pending.get("proposed_at", 0))
             self.start_timer(pending["action_id"], left)
@@ -194,6 +197,7 @@ class AgentTools:
     async def confirm(self, pending: dict, transcript: str) -> None:
         self.stop_timer()
         await self.b.store.set_pending(self.b.session_id, None, 0)
+        self.has_pending = False
         tool, params = pending["tool"], pending["params"]
         try:
             result = await self.run_action(tool, params)
@@ -220,6 +224,7 @@ class AgentTools:
         if not pending:
             return
         await self.b.store.set_pending(self.b.session_id, None, 0)
+        self.has_pending = False
         self.readback_playing = False
         await self.b.send({"type": "action_done", "action_id": pending["action_id"], "tool": pending["tool"],
                            "ok": False, "cancelled": True, "result": {"reason": reason}})

@@ -29,6 +29,8 @@ START_TIMEOUT_S = 10
 MAX_RECONNECTS = 3
 MIC_MIME = f"audio/pcm;rate={MIC_SAMPLE_RATE_HZ}"
 HOLD_CHUNKS = 250                 # mic audio kept while Gemini connects: 250 x 40 ms = 10 s
+SETTLE_AFTER_SPEECH_S = 0.8       # after Gemini's end-of-speech signal, let the transcript catch up
+SETTLE_AFTER_WORDS_S = 1.5        # no signal: words are final after this long with no new words
 
 class Bridge:
     def __init__(self, ws: WebSocket, connector: Connector, store: Store,
@@ -54,6 +56,8 @@ class Bridge:
         self.held: collections.deque[bytes] = collections.deque(maxlen=HOLD_CHUNKS)
         self.notes: list[str] = []        # system notes waiting for the agent to finish its turn
         self.timer = TurnTimer()          # latency, contracts/latency.md (card C)
+        self.agent_started = False        # the agent has started answering this turn
+        self.settle: asyncio.Task | None = None
         self.audio_in_turn = False        # first reply audio of this turn already measured
 
     # ------------------------------------------------------------------ sending to the phone
@@ -132,6 +136,8 @@ class Bridge:
                 await self.send({"type": "status", "state": "reconnecting"})
         uplink.cancel()
         self.tools.stop_timer()
+        if self.settle:
+            self.settle.cancel()
         await self.set_status("ended")
         try:
             await self.ws.close()
@@ -239,10 +245,30 @@ class Bridge:
             self.turn_id = await self.store.next_turn(self.session_id)
             self.heard, self.said, self.heard_done = [], [], False
             self.audio_in_turn = False
+            self.agent_started = False
             self.timer.new_turn()
 
+    def settle_words(self, delay: float) -> None:
+        """While a read-back waits for his answer, finalise his words when he stops speaking.
+
+        Gemini is told to stay quiet after a read-back, so we cannot wait for it to answer
+        (second real run: "haan, kar do" was never classified because Gemini stayed silent).
+        """
+        if not self.tools.has_pending:
+            return
+        if self.settle:
+            self.settle.cancel()
+
+        async def go() -> None:
+            await asyncio.sleep(delay)
+            if self.in_turn and not self.heard_done and self.heard:
+                await self.finish_technician()
+                if not self.agent_started:
+                    await self.close_turn()      # nothing from the agent: close so notes reach Gemini
+        self.settle = asyncio.create_task(go())
+
     async def finish_technician(self) -> None:
-        """The agent started answering: the technician's words for this turn are final."""
+        """The technician's words for this turn are final (agent started answering, or he stopped)."""
         if self.in_turn and not self.heard_done:
             self.heard_done = True
             text = "".join(self.heard).strip()
@@ -258,11 +284,13 @@ class Bridge:
             await self.send_ready()
         if _speech_ended(msg):
             self.timer.on_vad_end()
+            self.settle_words(SETTLE_AFTER_SPEECH_S)
         if msg.go_away is not None:
             log.info("gemini go_away, reconnecting with handle")
             return True
         if msg.tool_call:
             await self.open_turn()
+            self.agent_started = True
             await self.finish_technician()
             await self.set_status("thinking")
             responses = []
@@ -276,6 +304,7 @@ class Bridge:
         if msg.data:
             self.awaiting_answer = False
             await self.open_turn()
+            self.agent_started = True
             await self.finish_technician()
             if not self.audio_in_turn:
                 self.audio_in_turn = True
@@ -289,8 +318,10 @@ class Bridge:
             await self.open_turn()
             self.heard.append(sc.input_transcription.text)
             await self.send_transcript("technician", self.heard, final=False)
+            self.settle_words(SETTLE_AFTER_WORDS_S)
         if sc.output_transcription and sc.output_transcription.text:
             await self.open_turn()
+            self.agent_started = True
             await self.finish_technician()
             self.said.append(sc.output_transcription.text)
             await self.send_transcript("agent", self.said, final=False)
