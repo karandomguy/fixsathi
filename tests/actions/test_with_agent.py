@@ -5,7 +5,7 @@ from backend.actions import supervisor_api, tools as d
 from backend.actions.db import connect
 from db.seed_db import seed
 from tests.agent.test_tools import PARTS, done_event, go, propose, reply
-from tests.agent.test_bridge import heard, tool, done, said, audio
+from tests.agent.test_bridge import heard, tool, done, said, audio  # noqa: F401
 
 
 @pytest.fixture(autouse=True)
@@ -24,6 +24,8 @@ def test_fail_reading_then_spoken_yes_raises_a_real_parts_request():
     script = [heard("capacitor 0.3 aa raha hai"),
               tool("record_test_result", job_id="4821", test="fan_capacitor", value=0.3, unit="uF", rated_value=2.5),
               done(), said("Capacitor fail hai."), audio(), done(),
+              heard("van mein hai?"), tool("check_part_stock", part_code="CAP-2.5", location="HSR Layout"),
+              done(), said("Ravi ki van mein 2 hain."), audio(), done(),
               *propose("create_parts_request", **PARTS), *reply("haan")]
     ev, _, store = go(script, "test_result", "action_done", tools=d.TOOLS)
 
