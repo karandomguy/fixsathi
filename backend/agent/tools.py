@@ -102,7 +102,9 @@ class AgentTools:
             if name == "record_test_result":
                 return await self.record_test(args)
             if name == "check_part_stock":
-                args.setdefault("location", self.b.job.get("customer_area", ""))
+                # always the job's area: Gemini does not know it (it sent "current location",
+                # which skipped Ravi's van in HSR Layout for a warehouse 4.5 km away)
+                args["location"] = self.b.job.get("customer_area", "") or args.get("location", "")
                 res = await self.run_action(name, args)
                 if res.get("part_code") and res.get("quantity", 0) > 0:
                     self.stock_seen[res["part_code"]] = res

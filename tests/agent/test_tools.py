@@ -264,6 +264,17 @@ def test_guessed_part_code_is_mapped_to_the_catalogue():
     assert seen == ["CAP-2.5"] and gs.tool_responses[0].response["result"]["part_code"] == "CAP-2.5"
 
 
+def test_stock_check_always_uses_the_job_area():
+    seen = []
+
+    def stock(part_code, location):
+        seen.append(location)
+        return T.check_part_stock(part_code, location)
+    go([heard("stock?"), tool("check_part_stock", part_code="CAP-2.5", location="current location"), done()],
+       "status", "status", tools={"check_part_stock": stock})
+    assert seen == ["HSR Layout"]
+
+
 def test_unclear_part_is_refused_with_the_list():
     from backend.main import app
     app.state.parts = CATALOGUE
