@@ -22,6 +22,7 @@ from google.genai import types
 
 from contracts import tools as T
 from backend.agent.gates import classify_reply, effective_kind, readback, safety_steps
+from backend.agent.parts import Catalogue, resolve_part_code
 
 if TYPE_CHECKING:
     from backend.agent.bridge import Bridge
@@ -38,8 +39,9 @@ TEST_FIRST = ("Blocked: no failed test reading in this session. Do not propose a
 
 class AgentTools:
     def __init__(self, bridge: "Bridge", actions: dict[str, Callable] | None = None,
-                 confirm_timeout_s: float = CONFIRM_TIMEOUT_S) -> None:
+                 confirm_timeout_s: float = CONFIRM_TIMEOUT_S, parts: Catalogue | None = None) -> None:
         self.b = bridge
+        self.parts = parts or {}
         self.actions = {**T.STUBS, **(actions or {})}
         self.confirm_timeout_s = confirm_timeout_s
         self.readback_playing = False      # the agent is speaking a read-back
@@ -66,9 +68,25 @@ class AgentTools:
         return await self.b.store.get_state(self.b.session_id)
 
     # ------------------------------------------------------------------ tool calls
+    def fix_part_code(self, args: dict) -> str | None:
+        """Map Gemini's part code or part name to a catalogue code. Returns an error text or None."""
+        if not self.parts or "part_code" not in args:
+            return None
+        code = resolve_part_code(str(args["part_code"]), self.parts)
+        if code is None:
+            known = ", ".join(f"{c} ({n})" for c, n in sorted(self.parts.items()))
+            return f"Unknown part {args['part_code']!r}. Use one of: {known}."
+        args["part_code"] = code
+        return None
+
     async def handle(self, fc: types.FunctionCall) -> dict:
         name, args = fc.name or "", dict(fc.args or {})
+        log.info("tool call %s %s", name, args)
         try:
+            if name in ("check_part_stock", "create_parts_request"):
+                err = self.fix_part_code(args)
+                if err:
+                    return {"error": err}
             if name not in T.ALL_TOOLS:
                 return {"error": f"unknown tool {name}"}
             if name == "search_knowledge":

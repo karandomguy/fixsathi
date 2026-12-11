@@ -19,6 +19,7 @@ app.state.connector = None
 app.state.store = None
 app.state.actions = None            # real tool functions (B, D) plug in here at integration
 app.state.confirm_timeout_s = None  # tests shorten the 30 s read-back timeout
+app.state.parts = None              # part_code -> part_name, from the mock stock (ACTIONS=db)
 
 
 def _store():
@@ -46,6 +47,13 @@ def _actions() -> dict:
     return acts
 
 
+def _parts() -> dict:
+    """The parts catalogue Gemini is told about. Filled from D's stock tables when ACTIONS=db."""
+    if app.state.parts is None:
+        app.state.parts = {}
+    return app.state.parts
+
+
 @app.get("/health")
 def health() -> dict:
     return {"ok": True}
@@ -61,4 +69,4 @@ async def metrics_latency(session_id: str | None = None) -> dict:
 @app.websocket("/ws/session")
 async def ws_session(ws: WebSocket) -> None:
     connector, store = _deps()
-    await Bridge(ws, connector, store, _actions(), app.state.confirm_timeout_s).run()
+    await Bridge(ws, connector, store, _actions(), app.state.confirm_timeout_s, _parts()).run()

@@ -54,3 +54,14 @@ def test_effective_kind_never_weaker_than_words():
     assert effective_kind("electrical", "R32 leak test karo") == "refrigerant"
     assert effective_kind("check", "Fan blade haath se ghumao") == "check"
     assert effective_kind("check", "कैपेसिटर देखो") == "electrical"
+
+
+def test_part_resolver():
+    from backend.agent.parts import resolve_part_code as r
+    cat = {"CAP-2.5": "Fan capacitor 2.5 uF", "CAP-35": "Compressor capacitor 35 uF", "CONT-30": "Contactor 30 A",
+           "FM-10": "Outdoor fan motor 1 ton", "FM-15": "Outdoor fan motor 1.5 ton"}
+    assert r("CAP-2.5UF", cat) == "CAP-2.5" and r("cap-2.5", cat) == "CAP-2.5"
+    assert r("2.5 microfarad capacitor", cat) == "CAP-2.5" and r("35uF capacitor", cat) == "CAP-35"
+    assert r("fan motor 1.5 ton", cat) == "FM-15" and r("contactor", cat) == "CONT-30"
+    assert r("capacitor", cat) is None and r("fan motor", cat) is None     # ambiguous: never guess
+    assert r("CAP-25", cat) is None and r("XYZ-9", cat) is None             # 25 is not 2.5

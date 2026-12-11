@@ -242,6 +242,40 @@ def test_late_words_still_win(monkeypatch):
     assert done_event(ev)["result"]["reason"] == "technician_said_no"
 
 
+CATALOGUE = {"CAP-2.5": "Fan capacitor 2.5 uF", "CAP-35": "Compressor capacitor 35 uF",
+             "FM-15": "Outdoor fan motor 1.5 ton", "FM-10": "Outdoor fan motor 1 ton"}
+
+
+def test_guessed_part_code_is_mapped_to_the_catalogue():
+    """Third real run: Gemini asked for 'CAP-2.5UF'; Ravi's van has CAP-2.5."""
+    from backend.main import app
+    app.state.parts = CATALOGUE
+    seen = []
+
+    def stock(part_code, location):
+        seen.append(part_code)
+        return T.check_part_stock(part_code, location)
+    try:
+        ev, gs, _ = go([heard("van mein hai?"), tool("check_part_stock", part_code="CAP-2.5UF", location="HSR"),
+                        done(), said("haan"), audio(), done()], "status", "status", "status",
+                       tools={"check_part_stock": stock})
+    finally:
+        app.state.parts = None
+    assert seen == ["CAP-2.5"] and gs.tool_responses[0].response["result"]["part_code"] == "CAP-2.5"
+
+
+def test_unclear_part_is_refused_with_the_list():
+    from backend.main import app
+    app.state.parts = CATALOGUE
+    try:
+        ev, gs, _ = go([heard("stock?"), tool("check_part_stock", part_code="capacitor", location="HSR"), done()],
+                       "status", "status")
+    finally:
+        app.state.parts = None
+    err = gs.tool_responses[0].response["error"]
+    assert err.startswith("Unknown part 'capacitor'") and "CAP-2.5 (Fan capacitor 2.5 uF)" in err
+
+
 def types_in_order(ev, *names):
     seq = [e["type"] for e in ev if e["type"] in names]
     return seq[:len(names)] == list(names)

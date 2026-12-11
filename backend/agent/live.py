@@ -12,8 +12,12 @@ from google import genai
 from google.genai import types
 
 from contracts import tools as T
+from backend.agent.parts import catalogue_line
 
 MODEL = os.getenv("LIVE_MODEL", "gemini-3.8-live")
+# How long Gemini waits in silence before it decides the technician finished speaking.
+# Default Gemini waits ~2 s (third real run); 600 ms cuts that without cutting short pauses.
+VAD_SILENCE_MS = int(os.getenv("VAD_SILENCE_MS", "600"))
 LOCATION = os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1")
 
 SYSTEM_PROMPT = """You are FixSathi, a voice copilot for AC service technicians in India.
@@ -62,7 +66,8 @@ def build_config(resume_handle: str | None, job: dict, lang: str = "hi-IN") -> t
     job_line = (
         f"Current job {job.get('job_id')}: {job.get('appliance')}, {job.get('unit_type')}, "
         f"refrigerant {job.get('refrigerant')}, complaint: {job.get('complaint')}.\n"
-        f"{LANGUAGE_LINES.get(lang, LANGUAGE_LINES['hi-IN'])}"
+        f"{LANGUAGE_LINES.get(lang, LANGUAGE_LINES['hi-IN'])}\n"
+        f"{catalogue_line(job.get('parts_catalogue') or {})}"
     )
     return types.LiveConnectConfig(
         response_modalities=["AUDIO"],
@@ -71,7 +76,9 @@ def build_config(resume_handle: str | None, job: dict, lang: str = "hi-IN") -> t
         input_audio_transcription=types.AudioTranscriptionConfig(),
         output_audio_transcription=types.AudioTranscriptionConfig(),
         realtime_input_config=types.RealtimeInputConfig(
-            automatic_activity_detection=types.AutomaticActivityDetection(disabled=False)),
+            automatic_activity_detection=types.AutomaticActivityDetection(
+                disabled=False, end_of_speech_sensitivity=types.EndSensitivity.END_SENSITIVITY_HIGH,
+                silence_duration_ms=VAD_SILENCE_MS)),
         session_resumption=types.SessionResumptionConfig(handle=resume_handle),
         context_window_compression=types.ContextWindowCompressionConfig(sliding_window=types.SlidingWindow()),
     )

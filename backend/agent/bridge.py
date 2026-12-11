@@ -34,11 +34,13 @@ SETTLE_AFTER_WORDS_S = 1.5        # no signal: words are final after this long w
 
 class Bridge:
     def __init__(self, ws: WebSocket, connector: Connector, store: Store,
-                 actions: dict[str, Callable] | None = None, confirm_timeout_s: float | None = None) -> None:
+                 actions: dict[str, Callable] | None = None, confirm_timeout_s: float | None = None,
+                 parts: dict[str, str] | None = None) -> None:
         self.ws, self.connector, self.store = ws, connector, store
         self.lang = "hi-IN"
-        self.tools = AgentTools(self, actions, **({} if confirm_timeout_s is None
-                                                  else {"confirm_timeout_s": confirm_timeout_s}))
+        self.parts = parts or {}
+        self.tools = AgentTools(self, actions, parts=self.parts,
+                                **({} if confirm_timeout_s is None else {"confirm_timeout_s": confirm_timeout_s}))
         self.session_id = ""
         self.job: dict = {}
         self.handle: str | None = None
@@ -106,7 +108,8 @@ class Bridge:
         failures = 0
         while not self.ended:
             try:
-                async with self.connector.connect(self.handle, self.job, self.lang) as gs:
+                async with self.connector.connect(self.handle, {**self.job, "parts_catalogue": self.parts},
+                                                  self.lang) as gs:
                     self.gemini, failures = gs, 0
                     await self.send_ready()
                     await self.flush_held(gs)
