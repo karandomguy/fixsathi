@@ -210,7 +210,7 @@ export default function App() {
   const ended = s.connection === "ended";
   const state = reconnecting ? "reconnecting" : paused ? "paused" : ended ? "ended" : s.status ?? "listening";
   // saved history, then any live line not saved yet (the words being spoken right now)
-  const savedTexts = new Set(history.filter((h) => h.kind === "message").slice(-6).map((h) => (h as { text: string }).text));
+  const savedTexts = new Set(history.filter((h) => h.kind === "message").map((h) => (h as { text: string }).text));
   const liveLines = s.lines.filter((l) => !savedTexts.has(l.text)).slice(-2);
   const src = s.sources[0];
   const kind = s.step ? KIND[s.step.kind] : null;
