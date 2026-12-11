@@ -5,7 +5,7 @@ Voice copilot for AC technicians. Gemini Live API (`gemini-3.8-live`, Vertex AI,
 Read AGENTS.md first: it has the full brief, the scope and the rules.
 
 ## Run
-- Database: `docker compose up -d db` (Postgres 16 + pgvector on localhost:5432)
+- Database: `docker compose up -d db` (Postgres 16 + pgvector on localhost:5433, so it never clashes with a Postgres already on the laptop)
 - Backend: `uvicorn backend.main:app --reload --port 8080`
 - Tests: `pytest -q`
 - Gemini check: `python scripts/check_live.py`
