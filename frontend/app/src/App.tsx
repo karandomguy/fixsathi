@@ -4,6 +4,7 @@ import type { AgentEvent } from "./events";
 import { Session, defaultWsUrl } from "./session";
 import { initialState, reduce, safetyVisible, TOOL_LABELS } from "./state";
 import { ScreenAwake } from "./wakelock";
+import { Brand, BrandMark, Icon, humanize, unit } from "./ui";
 
 // Small debug hook so a done-check can read numbers from the page (e.g. flush time).
 const debug = ((window as any).__fixsathi = { framesSent: 0, flushes: [] as { ms: number; dropped: number }[] });
@@ -14,13 +15,37 @@ function jobFromPath(): string | null {
 }
 
 const STATUS_TEXT: Record<string, string> = {
-  listening: "Listening…",
-  thinking: "Thinking…",
+  listening: "Listening",
+  thinking: "Thinking",
   speaking: "Speaking",
-  reconnecting: "Reconnecting…",
+  reconnecting: "Reconnecting",
   paused: "Paused",
-  ended: "Job session ended",
+  ended: "Session ended",
 };
+
+const KIND: Record<string, { label: string; icon: string }> = {
+  check: { label: "Visual check", icon: "eye" },
+  electrical: { label: "Electrical test", icon: "bolt" },
+  refrigerant: { label: "Refrigerant work", icon: "flame" },
+};
+
+const RESULT_LABELS: Record<string, string> = {
+  request_id: "Request", job_id: "Job", escalation_id: "Escalation", status: "Status",
+  source_location: "From", updated_fields: "Updated",
+};
+
+/** Where the reading sits against the rated value, with the ±10% pass band. */
+function Gauge({ value, rated }: { value: number; rated: number }) {
+  const max = rated * 1.6 || 1;
+  const pct = (v: number) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
+  return (
+    <div className="gauge" aria-hidden="true">
+      <div className="gauge-band" style={{ left: pct(rated * 0.9), width: `calc(${pct(rated * 1.1)} - ${pct(rated * 0.9)})` }} />
+      <div className="gauge-rated" style={{ left: pct(rated) }} />
+      <div className="gauge-value" style={{ left: pct(value) }} />
+    </div>
+  );
+}
 
 export default function App() {
   const jobId = jobFromPath();
@@ -105,112 +130,169 @@ export default function App() {
 
   if (!jobId) {
     return (
-      <main className="center">
-        <h1>FixSathi</h1>
-        <p>Open the job link from your job message, for example <code>/j/4821</code>.</p>
+      <main className="intro">
+        <Brand />
+        <div className="intro-body">
+          <h1>Open your job link</h1>
+          <p className="muted">Your job message has a link like <code>/j/4821</code>. Open it on this phone to start.</p>
+        </div>
       </main>
     );
   }
 
   if (!started) {
     return (
-      <main className="center">
-        <h1>FixSathi</h1>
-        <p className="muted">Job {jobId}</p>
-        <button className="start" onClick={start}>🎙️ Start job</button>
-        <p className="muted small">One tap to allow the mic. Then just talk, hands free.</p>
-        {startError && <p className="err">{startError}</p>}
+      <main className="intro">
+        <Brand />
+        <div className="intro-body">
+          <p className="eyebrow">Job {jobId}</p>
+          <h1>Hands-free repair assistant</h1>
+          <p className="muted">Describe the fault in Hindi, Tamil or English. FixSathi checks the manual and past repairs, and walks you through the tests.</p>
+          <button className="start" onClick={start} aria-label="Start job">
+            <span className="start-ring" />
+            <Icon name="mic" size={34} />
+          </button>
+          <p className="start-label">Start job</p>
+          <p className="muted small">Tap once to allow the mic. After that, just talk.</p>
+          {startError && <p className="notice err"><Icon name="x" size={16} />{startError}</p>}
+        </div>
+        <p className="intro-foot muted small">Works with Bluetooth earphones · Screen stays on during the job</p>
       </main>
     );
   }
 
   const reconnecting = s.connection === "reconnecting" || s.connection === "connecting";
-  const statusText = reconnecting ? "Reconnecting…" : paused ? "Paused" : STATUS_TEXT[s.status ?? "listening"];
+  const ended = s.connection === "ended";
+  const state = reconnecting ? "reconnecting" : paused ? "paused" : ended ? "ended" : s.status ?? "listening";
   const lastLines = s.lines.slice(-3);
   const src = s.sources[0];
+  const kind = s.step ? KIND[s.step.kind] : null;
+  const t = s.testResult;
+  const a = s.action;
+  const actionFirst = a?.phase === "proposed"; // waiting for a spoken yes: show it right under the step
+
+  const actionCard = a && (
+    <section className={`card action ${a.phase}`}>
+      <div className="card-head">
+        <span className="label">{TOOL_LABELS[a.tool] ?? humanize(a.tool)}</span>
+        <span className={`chip ${a.phase}`}>
+          {a.phase === "proposed" ? <><span className="dot" />Needs your OK</> : a.phase === "done" ? <><Icon name="check" size={14} />Done</> : <><Icon name="x" size={14} />Cancelled</>}
+        </span>
+      </div>
+      {a.readback && <p className="readback">“{a.readback}”</p>}
+      {a.phase === "proposed" && <p className="hint">Say <b>“haan”</b> to confirm or <b>“nahi”</b> to cancel.</p>}
+      {a.phase !== "proposed" && a.result && (
+        <dl className="kv">
+          {Object.entries(a.result).filter(([k]) => k !== "mock").map(([k, v]) => (
+            <div key={k}><dt>{RESULT_LABELS[k] ?? humanize(k)}</dt><dd>{Array.isArray(v) ? v.join(", ") : String(v)}</dd></div>
+          ))}
+          {a.result.mock ? <div><dt>Data</dt><dd><span className="tag">Mock</span></dd></div> : null}
+        </dl>
+      )}
+    </section>
+  );
 
   return (
     <main className="app">
-      <header>
-        <div>
-          <strong>Job {s.job?.job_id ?? jobId}</strong>
-          {s.job && <span className="muted"> · {s.job.appliance} · {s.job.refrigerant}</span>}
-          {s.job?.mock && <span className="mock">mock</span>}
+      <header className="bar">
+        <BrandMark size={26} />
+        <div className="job">
+          <div className="job-title">
+            Job {s.job?.job_id ?? jobId}
+            {s.job?.mock && <span className="tag">Mock</span>}
+          </div>
+          {s.job && <div className="job-sub">{s.job.appliance} · {s.job.refrigerant}{s.job.customer_area ? ` · ${s.job.customer_area}` : ""}</div>}
         </div>
-        <span className={`status ${reconnecting ? "warn" : s.status ?? ""}`}>{statusText}</span>
+        <span className={`state state-${state}`} role="status">
+          {state === "speaking" ? <span className="bars"><i /><i /><i /></span> : <span className="dot" />}
+          {STATUS_TEXT[state]}
+        </span>
       </header>
 
-      {reconnecting && <div className="banner">Network dropped. Reconnecting… your job is kept.</div>}
-      {s.error && <div className="banner err">{s.error.message}</div>}
-
-      {safetyVisible(s) && s.safety && (
-        <section className="safety">
-          <h2>⚠️ Safety first{s.safety.refrigerant ? ` · ${s.safety.refrigerant}` : ""}</h2>
-          <ul>{s.safety.steps.map((x) => <li key={x}>{x}</li>)}</ul>
-        </section>
+      {reconnecting && (
+        <div className="notice warn"><Icon name="wifiOff" size={18} />Network dropped. Reconnecting — your job is kept.</div>
       )}
+      {s.error && <div className="notice err"><Icon name="x" size={18} />{s.error.message}</div>}
 
-      <section className={`step ${s.step?.kind ?? ""}`}>
-        <span className="kind">{s.step ? s.step.kind : "waiting"}</span>
-        <p>{s.step?.text ?? "Bolo, kya problem hai? (Describe the fault)"}</p>
-      </section>
+      <div className="stack">
+        {safetyVisible(s) && s.safety && (
+          <section className="safety">
+            <div className="safety-head">
+              <Icon name="shield" size={20} />
+              <span>Safety first</span>
+              {s.safety.refrigerant && <span className="safety-ref">{s.safety.refrigerant}</span>}
+            </div>
+            <ol>{s.safety.steps.map((x) => <li key={x}>{x}</li>)}</ol>
+          </section>
+        )}
 
-      {s.testResult && (
-        <section className={`card test ${s.testResult.verdict}`}>
-          <span>{s.testResult.test.replace(/_/g, " ")}</span>
-          <strong>{s.testResult.value} {s.testResult.unit}</strong>
-          <span className="muted">rated {s.testResult.rated_value} {s.testResult.unit}</span>
-          <b>{s.testResult.verdict}</b>
-          {s.testResult.mock && <span className="mock">mock</span>}
-        </section>
-      )}
-
-      {s.action && (
-        <section className={`card action ${s.action.phase}`}>
-          <div className="row">
-            <strong>{TOOL_LABELS[s.action.tool] ?? s.action.tool}</strong>
-            <span className="phase">
-              {s.action.phase === "proposed" ? "Waiting for your “haan”" : s.action.phase === "done" ? "✓ Done" : "✕ Cancelled"}
-            </span>
+        <section className={`step ${s.step?.kind ?? "idle"}`}>
+          <div className="step-kind">
+            {kind ? <><Icon name={kind.icon} size={16} />{kind.label}</> : <><Icon name="mic" size={16} />Waiting for you</>}
           </div>
-          {s.action.readback && <p className="readback">“{s.action.readback}”</p>}
-          {s.action.phase !== "proposed" && s.action.result && (
-            <p className="muted small">
-              {Object.entries(s.action.result).filter(([k]) => k !== "mock").map(([k, v]) => `${k}: ${v}`).join(" · ")}
-              {s.action.result.mock ? <span className="mock">mock</span> : null}
-            </p>
-          )}
+          <p className="step-text">{s.step?.text ?? "Bolo, kya problem hai?"}</p>
+          {!s.step && <p className="muted">Describe the fault, for example “outdoor fan nahi chal raha”.</p>}
         </section>
-      )}
 
-      {s.escalated && (
-        <section className="card escalated">
-          <strong>Sent to senior engineer</strong> <code>{s.escalated.escalation_id}</code>
-          <p className="small">{s.escalated.summary}</p>
-        </section>
-      )}
+        {actionFirst && actionCard}
+        {t && (
+          <section className={`card reading ${t.verdict}`}>
+            <div className="card-head">
+              <span className="label">{humanize(t.test)}</span>
+              <span className={`verdict ${t.verdict}`}><Icon name={t.verdict === "PASS" ? "check" : "x"} size={14} />{t.verdict}</span>
+            </div>
+            <div className="reading-row">
+              <span className="reading-value">{t.value}<small>{unit(t.unit)}</small></span>
+              <span className="muted">rated {t.rated_value} {unit(t.unit)}</span>
+            </div>
+            <Gauge value={t.value} rated={t.rated_value} />
+            <div className="card-foot muted small">Pass band ±10% of rated{t.mock && <span className="tag">Mock</span>}</div>
+          </section>
+        )}
 
-      {src && (
-        <p className="source">📄 {src.title} · {src.section}{s.sources.length > 1 ? ` (+${s.sources.length - 1})` : ""}</p>
-      )}
+        {!actionFirst && actionCard}
 
-      <section className="transcript">
-        {lastLines.map((l) => (
-          <p key={l.key + l.text.length} className={`${l.speaker} ${l.final ? "" : "partial"}`}>
-            <b>{l.speaker === "agent" ? "FixSathi" : "You"}:</b> {l.text}
+        {s.escalated && (
+          <section className="card escalated">
+            <div className="card-head">
+              <span className="label"><Icon name="user" size={16} />Senior engineer notified</span>
+              <code>{s.escalated.escalation_id}</code>
+            </div>
+            <p className="small">{s.escalated.summary}</p>
+          </section>
+        )}
+
+        {src && (
+          <p className="source">
+            <Icon name="doc" size={15} />
+            <span><b>{src.title}</b> · {src.section}</span>
+            {s.sources.length > 1 && <span className="more">+{s.sources.length - 1}</span>}
           </p>
-        ))}
-      </section>
+        )}
 
-      <footer>
-        <div className="latency">
-          ⏱ {s.latency ? `${s.latency.first_audio_ms} ms` : "–"}
-          {s.latency?.p50_ms != null && <> · p50 {s.latency.p50_ms} · p95 {s.latency.p95_ms}</>}
-          <span className="muted small"> {awake ? "· screen on" : ""}</span>
+        <section className="transcript" aria-live="polite">
+          {lastLines.map((l) => (
+            <p key={l.key + l.text.length} className={`line ${l.speaker} ${l.final ? "" : "partial"}`}>
+              <span className="who">{l.speaker === "agent" ? "FixSathi" : "You"}</span>
+              <span>{l.text}</span>
+            </p>
+          ))}
+        </section>
+      </div>
+
+      <footer className="dock">
+        <div className="metrics">
+          <span><Icon name="clock" size={14} />{s.latency ? <><b>{s.latency.first_audio_ms}</b> ms reply</> : "—"}</span>
+          {s.latency?.p50_ms != null && <span>p50 {s.latency.p50_ms} · p95 {s.latency.p95_ms}</span>}
+          {awake && <span>Screen on</span>}
         </div>
-        <div className="buttons">
-          <button className="pause" onClick={togglePause} disabled={s.connection === "ended"}>{paused ? "▶ Resume" : "⏸ Pause"}</button>
-          <button className="end" onClick={end} disabled={s.connection === "ended"}>End</button>
+        <div className="controls">
+          <button className="btn secondary" onClick={togglePause} disabled={ended}>
+            <Icon name={paused ? "play" : "pause"} size={20} />{paused ? "Resume" : "Pause"}
+          </button>
+          <button className="btn danger" onClick={end} disabled={ended}>
+            <Icon name="stop" size={18} />End
+          </button>
         </div>
       </footer>
     </main>
