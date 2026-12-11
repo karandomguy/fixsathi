@@ -227,6 +227,18 @@ def test_yes_is_heard_when_gemini_stays_silent(monkeypatch):
     assert any("said yes" in t for t in gs.told)          # Gemini is told, so it can speak the result
 
 
+def test_first_words_over_the_readback_are_kept(monkeypatch):
+    """Combined run 5: 'हां,' came while the read-back turn was open; the log kept only 'कर दो।'."""
+    from backend.agent import bridge
+    monkeypatch.setattr(bridge, "SETTLE_AFTER_SPEECH_S", 0.05)
+    from tests.metrics.test_latency import vad_end
+    script = [heard("job card update karo"), tool("update_job_card", **JOB_UPDATE), done(),
+              said("Job 4821 update karun? Haan ya nahi?"), audio(), heard("हां, "), done(),
+              heard("कर दो।"), vad_end()]
+    ev, _, store = go(script, "action_done")
+    assert done_event(ev)["ok"] and gated_writes(store)[0]["confirming_transcript"] == "हां, कर दो।"
+
+
 def test_words_settle_without_any_signal(monkeypatch):
     from backend.agent import bridge
     monkeypatch.setattr(bridge, "SETTLE_AFTER_WORDS_S", 0.05)

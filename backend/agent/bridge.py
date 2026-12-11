@@ -321,6 +321,10 @@ class Bridge:
         if sc is None:
             return False
         if sc.input_transcription and sc.input_transcription.text:
+            if self.in_turn and self.heard_done:
+                # he speaks again while the agent's turn is still open (e.g. "haan," over the end
+                # of a read-back): that is a new turn, so his first words are not lost
+                await self.close_turn()
             await self.open_turn()
             self.heard.append(sc.input_transcription.text)
             await self.send_transcript("technician", self.heard, final=False)
@@ -337,7 +341,10 @@ class Bridge:
             await self.tools.on_interrupted()
             await self.close_turn()
         if sc.turn_complete and not self.awaiting_answer:
-            await self.close_turn()   # a turn that ends on a tool call stays open for the answer
+            # a turn that ends on a tool call stays open for the answer; a turn where only the
+            # technician has spoken so far stays open until his words settle (settle_words)
+            if self.agent_started or not self.heard or self.heard_done:
+                await self.close_turn()
             await self.tools.on_agent_turn_complete()
         return False
 
