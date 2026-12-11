@@ -81,7 +81,10 @@ def score(o: Outcome, expected_source: str, expected_tool: str, client_first_aud
     sources = [e for e in o.events if e.get("type") == "source"][:3]
     o.sections = [s.get("section", "") for s in sources]
     answers = acceptable(expected_source)
-    o.top3_hit = (any(source_matches(a, sec) for a in answers for sec in o.sections) if answers else None)
+    # sources are scored where searching is the right first move; a reading (record_test_result) or a
+    # stock / escalation request is scored on the tool only
+    scored = bool(answers) and expected_tool == "search_knowledge"
+    o.top3_hit = any(source_matches(a, sec) for a in answers for sec in o.sections) if scored else None
     o.tools = tools_from_events(o.events)
     o.right_tool = expected_tool in o.tools
     lat = next((e for e in o.events if e.get("type") == "latency"), None)

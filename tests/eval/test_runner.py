@@ -103,6 +103,9 @@ def test_several_acceptable_answers_and_tool_only_questions():
     o = runner.Outcome(qid="q", language="hi-IN", noise="clean")
     o.events = [{"type": "source", "section": "T-103"}]
     assert runner.score(o, "Field maintenance: X|T-103", "search_knowledge", None).top3_hit is True
+    o3 = runner.Outcome(qid="q", language="hi-IN", noise="clean")
+    o3.events = [{"type": "test_result"}]
+    assert runner.score(o3, "Field maintenance: X", "record_test_result", None).top3_hit is None  # tool-scored
     o2 = runner.Outcome(qid="q", language="hi-IN", noise="clean")
     o2.events = [{"type": "action_proposed", "tool": "escalate_to_senior"}]
     assert runner.score(o2, "", "escalate_to_senior", None).top3_hit is None    # tool-only: not scored on source

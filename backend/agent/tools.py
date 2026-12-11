@@ -31,6 +31,9 @@ log = logging.getLogger("fixsathi.tools")
 
 CONFIRM_TIMEOUT_S = 30
 NOT_GROUNDED = "No grounded answer. Do not guess. Offer escalation to a senior engineer."
+SEARCH_FRESH_TURNS = 3   # a step must follow a search in this turn or the last 3
+SEARCH_FIRST = ("Blocked: no knowledge search for this problem yet. Call search_knowledge with what "
+                "the technician just described, then show the step.")
 STOCK_FIRST = ("Blocked: this part code did not come from check_part_stock in this session. Call "
                "check_part_stock first and use the part_code and location it returns.")
 TEST_FIRST = ("Blocked: no failed test reading in this session. Do not propose a part from a symptom "
@@ -50,6 +53,7 @@ class AgentTools:
         self.stock_seen: dict[str, dict] = {}     # part_code -> stock result from check_part_stock
         self.has_pending = False                  # mirror of sessions.pending_action, for the bridge
         self.failed_tests: list[str] = []         # names of tests that FAILed this session (part hints)
+        self.last_search_turn: int | None = None  # turn of the last search_knowledge call
 
     # ------------------------------------------------------------------ helpers
     async def run_action(self, name: str, params: dict) -> dict:
@@ -118,7 +122,8 @@ class AgentTools:
 
     async def search(self, args: dict) -> dict:
         res = await self.run_action("search_knowledge", args)
-        for c in [c for c in res.get("chunks", []) if c["score"] >= T.GROUNDED_THRESHOLD][:2]:
+        self.last_search_turn = self.b.turn_id
+        for c in [c for c in res.get("chunks", []) if c["score"] >= T.GROUNDED_THRESHOLD][:3]:
             await self.b.send({"type": "source", "turn_id": self.b.turn_id, "source_type": c["source_type"],
                                "title": c["title"], "section": c["section"], "snippet": c["text"][:200],
                                "score": round(c["score"], 2)})
@@ -131,6 +136,9 @@ class AgentTools:
         text, kind = str(args.get("text", "")).strip(), args.get("kind")
         if kind not in T.STEP_KINDS or not text:
             return {"error": "show_step needs text and kind in check, electrical, refrigerant"}
+        if self.last_search_turn is None or self.b.turn_id - self.last_search_turn > SEARCH_FRESH_TURNS:
+            # voice eval: the agent sometimes gave a step for a new problem without searching
+            return {"error": SEARCH_FIRST}
         kind = effective_kind(kind, text)
         st = await self.state()
         steps = safety_steps(kind, self.b.job.get("refrigerant", ""), st["safety_sent"])

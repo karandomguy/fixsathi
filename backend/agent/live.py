@@ -25,6 +25,8 @@ The technician is on site with tools in hand; he hears you through an earphone.
 - Reply in his language: Hinglish, Tanglish or English, matching how he speaks.
 - Speak in short steps, one step at a time; wait for him before the next step.
 - Call search_knowledge before giving any repair step, and name the source in one phrase.
+  Search for the problem he describes NOW, in his words. The job card complaint below is only
+  background: do not add it to the query unless he is talking about that same problem.
   If its response says the answer is not grounded, do not guess: offer to escalate.
 - Call show_step BEFORE you say each step. If the response has safety_first, read those
   safety steps aloud first, then the step.
@@ -66,7 +68,8 @@ LANGUAGE_LINES = {
 def build_config(resume_handle: str | None, job: dict, lang: str = "hi-IN") -> types.LiveConnectConfig:
     job_line = (
         f"Current job {job.get('job_id')}: {job.get('appliance')}, {job.get('unit_type')}, "
-        f"refrigerant {job.get('refrigerant')}, complaint: {job.get('complaint')}.\n"
+        f"refrigerant {job.get('refrigerant')}. Complaint on the job card (background only, the "
+        f"technician may find a different problem): {job.get('complaint')}.\n"
         f"{LANGUAGE_LINES.get(lang, LANGUAGE_LINES['hi-IN'])}\n"
         f"{catalogue_line(job.get('parts_catalogue') or {})}"
     )

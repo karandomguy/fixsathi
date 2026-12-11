@@ -142,13 +142,15 @@ def test_grounded_search_sends_sources():
 
 # ------------------------------------------------------------------ safety rule
 def test_safety_before_first_electrical_and_every_refrigerant_step():
-    steps = [heard("kya karun"), tool("show_step", text="Capacitor check karo", kind="electrical"), done(),
+    steps = [heard("fan band"), tool("search_knowledge", query="outdoor fan not running"), done(),
+             heard("kya karun"), tool("show_step", text="Capacitor check karo", kind="electrical"), done(),
              said("..."), audio(), done(),
              heard("aage"), tool("show_step", text="Capacitor wire kholo", kind="electrical"), done(),
              said("..."), audio(), done(),
              heard("gas"), tool("show_step", text="Leak test karo", kind="refrigerant"), done(),
              said("..."), audio(), done()]
     ev, gs, store = go(steps, "step", "step", "step")
+    gs.tool_responses.pop(0)                       # the search
     order = [(e["type"], e.get("kind")) for e in ev if e["type"] in ("safety", "step")]
     assert order == [("safety", None), ("step", "electrical"), ("step", "electrical"),
                      ("safety", None), ("step", "refrigerant")]
@@ -159,8 +161,9 @@ def test_safety_before_first_electrical_and_every_refrigerant_step():
 
 
 def test_check_step_has_no_safety():
-    ev, gs, _ = go([heard("dekho"), tool("show_step", text="Fan blade ghumao", kind="check"), done()], "step")
-    assert "safety" not in [e["type"] for e in ev] and gs.tool_responses[0].response["safety_first"] == []
+    ev, gs, _ = go([heard("fan"), tool("search_knowledge", query="outdoor fan"), done(),
+                    heard("dekho"), tool("show_step", text="Fan blade ghumao", kind="check"), done()], "step")
+    assert "safety" not in [e["type"] for e in ev] and gs.tool_responses[1].response["safety_first"] == []
 
 
 # ------------------------------------------------------------------ test before part
@@ -204,11 +207,20 @@ def test_parts_request_needs_a_stock_check_and_reads_the_part_name():
 
 
 def test_capacitor_step_sent_as_check_still_gets_safety():
-    ev, gs, _ = go([heard("kya karun"), tool("show_step", text="Check outdoor fan capacitor value.", kind="check"),
+    ev, gs, _ = go([heard("fan"), tool("search_knowledge", query="outdoor fan"), done(),
+                    heard("kya karun"), tool("show_step", text="Check outdoor fan capacitor value.", kind="check"),
                     done()], "step")
     order = [(e["type"], e.get("kind")) for e in ev if e["type"] in ("safety", "step")]
     assert order == [("safety", None), ("step", "electrical")]
-    assert gs.tool_responses[0].response["safety_first"][0] == "Switch off and isolate power"
+    assert gs.tool_responses[1].response["safety_first"][0] == "Switch off and isolate power"
+
+
+def test_step_without_a_search_is_refused():
+    """Voice eval: the agent once gave a step for a new problem without searching first."""
+    ev, gs, _ = go([heard("coil pe baraf"), tool("show_step", text="Filter saaf karo", kind="check"), done()],
+                   "status", "status")
+    assert gs.tool_responses[0].response["error"].startswith("Blocked: no knowledge search")
+    assert "step" not in [e["type"] for e in ev]
 
 
 def test_gate_result_waits_for_the_agent_to_finish():
