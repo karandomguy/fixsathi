@@ -28,6 +28,7 @@ class Store(Protocol):
     async def record_turn(self, session_id: str, turn_id: int, row: dict) -> None: ...
     async def turn_rows(self, session_id: str | None = None) -> list[dict]: ...
     async def add_message(self, session_id: str, job_id: str, speaker: str, text: str) -> None: ...
+    async def accepted_escalations(self, job_id: str) -> set[str]: ...
 
 
 class PgStore:
@@ -125,6 +126,12 @@ class PgStore:
             await c.execute("INSERT INTO messages (job_id, session_id, speaker, text) VALUES (%s, %s, %s, %s)",
                             (job_id, session_id, speaker, text))
 
+    async def accepted_escalations(self, job_id: str) -> set[str]:
+        async with await self._conn() as c:
+            cur = await c.execute("SELECT escalation_id FROM escalations WHERE job_id = %s AND status = 'accepted'",
+                                  (job_id,))
+            return {r[0] for r in await cur.fetchall()}
+
 
 class MemoryStore:
     """Same behaviour as PgStore, for tests only."""
@@ -135,6 +142,7 @@ class MemoryStore:
         self.audit_log: list[dict] = []
         self.turns: list[dict] = []
         self.messages: list[dict] = []
+        self.accepted: dict[str, set[str]] = {}     # job_id -> accepted escalation ids (tests set it)
 
     async def get_job(self, job_id: str) -> dict | None:
         job = self.jobs.get(job_id)
@@ -186,3 +194,6 @@ class MemoryStore:
 
     async def add_message(self, session_id: str, job_id: str, speaker: str, text: str) -> None:
         self.messages.append({"session_id": session_id, "job_id": job_id, "speaker": speaker, "text": text})
+
+    async def accepted_escalations(self, job_id: str) -> set[str]:
+        return set(self.accepted.get(job_id, set()))

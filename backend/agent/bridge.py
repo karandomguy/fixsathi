@@ -31,6 +31,9 @@ MIC_MIME = f"audio/pcm;rate={MIC_SAMPLE_RATE_HZ}"
 HOLD_CHUNKS = 250                 # mic audio kept while Gemini connects: 250 x 40 ms = 10 s
 SETTLE_AFTER_SPEECH_S = 0.8       # after Gemini's end-of-speech signal, let the transcript catch up
 SETTLE_AFTER_WORDS_S = 1.5        # no signal: words are final after this long with no new words
+SENIOR_POLL_S = 3.0               # how often to check whether a senior accepted this job's escalation
+SENIOR_NOTE = ("A senior engineer has just accepted the technician's escalation {ids} and is calling him "
+               "now. Tell him this in one short sentence, then wait for him.")
 
 class Bridge:
     def __init__(self, ws: WebSocket, connector: Connector, store: Store,
@@ -108,6 +111,7 @@ class Bridge:
             await self.ws.close()
             return
         uplink = asyncio.create_task(self.uplink())
+        watcher = asyncio.create_task(self.watch_senior())
         failures = 0
         while not self.ended:
             try:
@@ -141,6 +145,7 @@ class Bridge:
                 self.state = "reconnecting"
                 await self.send({"type": "status", "state": "reconnecting"})
         uplink.cancel()
+        watcher.cancel()
         self.tools.stop_timer()
         if self.settle:
             self.settle.cancel()
@@ -177,6 +182,28 @@ class Bridge:
             self.session_id = "s_" + uuid.uuid4().hex[:10]
             await self.store.create_session(self.session_id, job_id)
         return True
+
+    async def watch_senior(self) -> None:
+        """Say it out loud when the senior engineer accepts this job's escalation (from another tab
+        or device). Accepts that happened before this session started are not announced again."""
+        try:
+            announced = await self.store.accepted_escalations(self.job["job_id"])
+        except Exception as e:  # noqa: BLE001  no database (tests, stub mode): nothing to watch
+            log.info("senior watch off: %s", e)
+            return
+        while not self.ended:
+            await asyncio.sleep(SENIOR_POLL_S)
+            if self.gemini is None:
+                continue              # reconnecting: check again once the voice is back
+            try:
+                new = await self.store.accepted_escalations(self.job["job_id"]) - announced
+            except Exception as e:  # noqa: BLE001
+                log.info("senior watch check failed: %s", e)
+                continue
+            if new:
+                announced |= new
+                log.info("[%s] senior accepted %s", self.session_id, sorted(new))
+                await self.tell_gemini(SENIOR_NOTE.format(ids=", ".join(sorted(new))))
 
     # ------------------------------------------------------------------ phone -> Gemini
     async def uplink(self) -> None:

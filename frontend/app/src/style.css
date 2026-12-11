@@ -295,3 +295,9 @@ button { font: inherit; color: inherit; }
 }
 .hub-try-side { flex: 1 1 380px; max-width: 480px; }
 .hub-try-side .hub-try, .hub-try-wrap .hub-try { max-width: none; }
+a.hub-start { text-decoration: none; }
+.hub-start.off, .role.off { opacity: .55; pointer-events: none; }
+.role b { color: var(--text); }
+.linkish { margin-top: 2px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px;
+  font-weight: 600; cursor: pointer; }
+@media (max-width: 720px) { .role.note { display: none; } }

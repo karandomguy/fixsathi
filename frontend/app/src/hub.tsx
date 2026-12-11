@@ -1,5 +1,5 @@
 // The one submitted link. "/" is the hub; "/demo/<job>" puts both people of one job side by side.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BrandMark, Icon } from "./ui";
 
 const API = (import.meta.env.VITE_API_BASE as string | undefined) ?? "";
@@ -26,20 +26,21 @@ function Mark() {
 }
 
 export function Hub() {
-  const [busy, setBusy] = useState<string | null>(null);
+  // One demo job per hub visit, made up front: every option opens in its own tab on that same job,
+  // so the senior's "Accept" in one tab is heard in the technician's tab.
+  const [job, setJob] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const go = async (where: "demo" | "tech") => {
-    setBusy(where);
+  const make = () => {
+    setJob(null);
     setError(null);
-    try {
-      const job = await newDemoJob();
-      location.href = where === "demo" ? `/demo/${encodeURIComponent(job)}` : `/j/${encodeURIComponent(job)}`;
-    } catch (e) {
-      setError(`Could not start a demo job (${(e as Error).message}). Please try again.`);
-      setBusy(null);
-    }
+    newDemoJob().then(setJob).catch((e) => setError(`Could not start a demo job (${(e as Error).message}). Reload to try again.`));
   };
+  useEffect(make, []);
+
+  const j = job ? encodeURIComponent(job) : "";
+  const tab = { target: "_blank", rel: "noopener" } as const;
+  const off = job ? {} : { "aria-disabled": true, onClick: (e: React.MouseEvent) => e.preventDefault() };
 
   return (
     <div className="hub">
@@ -56,56 +57,40 @@ export function Hub() {
           <p className="hub-lead">The technician speaks Hindi or English at the outdoor unit. FixSathi finds the answer in the service
             manual and past tickets, walks through one test at a time, and asks before it orders a part.</p>
           <div className="hub-cta wide-only">
-            <button className="hub-start" onClick={() => go("demo")} disabled={!!busy}>
-              <Icon name="mic" size={20} />{busy === "demo" ? "Starting…" : "Start the live demo"}
-            </button>
-            <span className="muted">Both screens side by side<br />Allow the mic · about 2 minutes</span>
+            <a className={`hub-start ${job ? "" : "off"}`} href={`/demo/${j}`} {...tab} {...off}>
+              <Icon name="mic" size={20} />{job ? "Start the live demo" : "Preparing…"}
+            </a>
+            <span className="muted">Both screens side by side, in a new tab<br />Allow the mic · about 2 minutes</span>
           </div>
           <p className="hub-q narrow-only">Who are you in this demo?</p>
         </div>
-
-        <div className="wide-only hub-try-side"><div className="hub-try">
-          <p className="hub-label">What to try · say these out loud</p>
-          {TRY.map((t, i) => (
-            <div key={i} className="hub-try-row">
-              <span className={`num ${i === 2 ? "amber" : ""}`}>{i + 1}</span>
-              <div><p className="say">{t.say}</p><p className="what">{t.what}</p></div>
-            </div>
-          ))}
-        </div></div>
+        <div className="wide-only hub-try-side">{TRY_CARD}</div>
       </section>
 
       {error && <p className="notice err"><Icon name="x" size={16} />{error}</p>}
 
       <section className="hub-roles">
-        <button className="role tech" onClick={() => go("tech")} disabled={!!busy}>
+        <a className={`role tech ${job ? "" : "off"}`} href={`/j/${j}`} {...tab} {...off}>
           <Icon name="mic" size={24} />
-          <span className="role-title">{busy === "tech" ? "Starting…" : "I’m the technician"}</span>
+          <span className="role-title">I’m the technician</span>
           <span className="role-text">Speak the fault, follow the tests, and confirm the part order by voice.</span>
-          <span className="role-go">Open technician app →</span>
-        </button>
-        <a className="role senior" href="/console/">
+          <span className="role-go">Open technician app in a new tab ↗</span>
+        </a>
+        <a className={`role senior ${job ? "" : "off"}`} href={`/console/?job=${j}`} {...tab} {...off}>
           <Icon name="user" size={24} />
           <span className="role-title">I’m the senior engineer</span>
-          <span className="role-text">See escalations arrive live, with the job summary, tests done and transcript.</span>
-          <span className="role-go">Open supervisor page →</span>
+          <span className="role-text">See this job’s escalation arrive live. Press “Accept &amp; call” and the technician hears it.</span>
+          <span className="role-go">Open supervisor page in a new tab ↗</span>
         </a>
-        <div className="role note wide-only">
+        <div className="role note">
           <Icon name="doc" size={24} />
-          <span className="role-title">Try it on your phone</span>
-          <span className="role-text">Open this same link on a phone to talk hands-free with earphones, while this screen shows the senior’s page.</span>
+          <span className="role-title">One shared demo job</span>
+          <span className="role-text">Both tabs open job <b>{job ?? "…"}</b>. Open the technician first, then the senior.</span>
+          <button className="linkish" onClick={make}>Start a fresh job</button>
         </div>
       </section>
 
-      <div className="narrow-only hub-try-wrap"><div className="hub-try">
-          <p className="hub-label">What to try · say these out loud</p>
-          {TRY.map((t, i) => (
-            <div key={i} className="hub-try-row">
-              <span className={`num ${i === 2 ? "amber" : ""}`}>{i + 1}</span>
-              <div><p className="say">{t.say}</p><p className="what">{t.what}</p></div>
-            </div>
-          ))}
-        </div></div>
+      <div className="narrow-only hub-try-wrap">{TRY_CARD}</div>
 
       <footer className="hub-foot">
         <span>Each visit gets its own demo job, so you always start fresh. Stock, job cards and escalations are mock data.</span>
@@ -114,6 +99,18 @@ export function Hub() {
     </div>
   );
 }
+
+const TRY_CARD = (
+  <div className="hub-try">
+    <p className="hub-label">What to try · say these out loud</p>
+    {TRY.map((t, i) => (
+      <div key={i} className="hub-try-row">
+        <span className={`num ${i === 2 ? "amber" : ""}`}>{i + 1}</span>
+        <div><p className="say">{t.say}</p><p className="what">{t.what}</p></div>
+      </div>
+    ))}
+  </div>
+);
 
 export function DemoSplit({ jobId }: { jobId: string }) {
   const [busy, setBusy] = useState(false);

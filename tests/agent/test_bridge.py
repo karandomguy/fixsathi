@@ -236,3 +236,19 @@ def test_language_switch_tells_gemini_once():
     assert len(told) == 2
     assert "switched his app to English" in told[0] and "switched his app to Hindi" in told[1]
     assert fake.langs == ["hi-IN"]
+
+
+def test_senior_accept_is_announced_once(monkeypatch):
+    from backend.agent import bridge as b
+    monkeypatch.setattr(b, "SENIOR_POLL_S", 0.05)
+    store = MemoryStore({"4821": JOB})
+    store.accepted["4821"] = {"E-300"}              # accepted before this session: not announced
+    fake = FakeConnector([])
+    def accept(ws, events):
+        store.accepted["4821"] = {"E-300", "E-311"}
+    def wait(ws, events):
+        import time
+        time.sleep(0.4)
+    run(fake, store=store, actions=[recv_until(lambda e: e.get("state") == "listening"), wait, accept, wait, wait, end])
+    told = fake.sessions[0].told
+    assert len(told) == 1 and "E-311" in told[0] and "senior engineer has just accepted" in told[0]
