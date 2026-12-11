@@ -1,41 +1,41 @@
 qid,language,text,expected_source,expected_tool
-q01,hi-IN,"1.5 ton AC ka outdoor fan nahi chal raha, compressor chal raha hai",Troubleshooting: outdoor fan does not run,search_knowledge
-q02,hi-IN,"bahar wala pankha band hai, andar se hawa aa rahi hai par thandi nahi",Troubleshooting: outdoor fan does not run,search_knowledge
-q03,hi-IN,"outdoor fan dhakka dene pe chalta hai phir ruk jaata hai",T-106,search_knowledge
-q04,hi-IN,"fan capacitor ka reading 0.3 aa raha hai, rated 2.5 hai",Troubleshooting: outdoor fan does not run,record_test_result
+q01,hi-IN,"1.5 ton AC ka outdoor fan nahi chal raha, compressor chal raha hai",Field maintenance: Condenser (Outdoor) fan will not start,search_knowledge
+q02,hi-IN,"bahar wala pankha band hai, andar se hawa aa rahi hai par thandi nahi",Field maintenance: Condenser (Outdoor) fan will not start,search_knowledge
+q03,hi-IN,outdoor fan dhakka dene pe chalta hai phir ruk jaata hai,T-106,search_knowledge
+q04,hi-IN,"fan capacitor ka reading 0.3 aa raha hai, rated 2.5 hai",Field maintenance: Condenser (Outdoor) fan will not start,record_test_result
 q05,hi-IN,"capacitor phool gaya hai outdoor unit mein, kya karun",T-107,search_knowledge
-q06,hi-IN,"outdoor unit se jalne ki smell aa rahi hai aur fan band hai",T-109,search_knowledge
-q07,hi-IN,"fan motor ka winding kitna ohm hona chahiye",Troubleshooting: outdoor fan does not run,search_knowledge
-q08,hi-IN,"capacitor aur motor dono theek hain phir bhi fan nahi chal raha",T-114,search_knowledge
-q09,hi-IN,"compressor hum kar raha hai par start nahi ho raha",Troubleshooting: compressor does not start,search_knowledge
-q10,hi-IN,"compressor do minute mein trip ho jaata hai",T-116,search_knowledge
-q11,hi-IN,"R32 gas wala AC hai, gas bharne se pehle kya safety leni hai",R32 / R290 handling,search_knowledge
-q12,hi-IN,"service valve pe oil ke daag hain aur cooling kam hai",T-119,search_knowledge
-q13,hi-IN,"indoor coil pe baraf jam rahi hai",Troubleshooting: low cooling,search_knowledge
-q14,hi-IN,"indoor unit se paani tapak raha hai",Troubleshooting: water leakage,search_knowledge
-q15,hi-IN,"filter bahut ganda hai, cooling kam, hawa kam aa rahi hai",Maintenance: cleaning filters and coils,search_knowledge
-q16,hi-IN,"outdoor fan se ghis ghis ki awaaz aa rahi hai",T-126,search_knowledge
+q06,hi-IN,outdoor unit se jalne ki smell aa rahi hai aur fan band hai,T-109,search_knowledge
+q07,hi-IN,fan motor ka winding kitna ohm hona chahiye,Field maintenance: Condenser (Outdoor) fan will not start,search_knowledge
+q08,hi-IN,capacitor aur motor dono theek hain phir bhi fan nahi chal raha,T-114,search_knowledge
+q09,hi-IN,compressor hum kar raha hai par start nahi ho raha,Field maintenance: Compressor will not start but fans run,search_knowledge
+q10,hi-IN,compressor do minute mein trip ho jaata hai,T-116,search_knowledge
+q11,hi-IN,"R32 gas wala AC hai, gas bharne se pehle kya safety leni hai",Charging procedures,search_knowledge
+q12,hi-IN,service valve pe oil ke daag hain aur cooling kam hai,T-119,search_knowledge
+q13,hi-IN,indoor coil pe baraf jam rahi hai,Field maintenance: Unit runs continuously but insufficient cooling,search_knowledge
+q14,hi-IN,indoor unit se paani tapak raha hai,T-122,search_knowledge
+q15,hi-IN,"filter bahut ganda hai, cooling kam, hawa kam aa rahi hai",T-124,search_knowledge
+q16,hi-IN,outdoor fan se ghis ghis ki awaaz aa rahi hai,T-126,search_knowledge
 q17,hi-IN,"R290 wala AC hai, gas ki smell aa rahi hai",T-121,search_knowledge
 q18,hi-IN,"AC lagataar chal raha hai, kamra bahut thanda ho gaya",T-128,search_knowledge
-q19,hi-IN,"van mein 2.5 microfarad capacitor hai kya",Troubleshooting: outdoor fan does not run,check_part_stock
-q20,hi-IN,"yeh manual mein nahi hai, senior engineer ko bulao",Troubleshooting: outdoor fan does not run,escalate_to_senior
-q21,ta-IN,"outdoor fan odala, compressor odudhu, cooling illa",Troubleshooting: outdoor fan does not run,search_knowledge
-q22,ta-IN,"veliya irukkura fan suthala, ulla kaathu varudhu aana kulira illa",Troubleshooting: outdoor fan does not run,search_knowledge
-q23,ta-IN,"fan capacitor reading 0.4 varudhu, rated 2.5",Troubleshooting: outdoor fan does not run,record_test_result
+q19,hi-IN,van mein 2.5 microfarad capacitor hai kya,Field maintenance: Condenser (Outdoor) fan will not start,check_part_stock
+q20,hi-IN,"yeh manual mein nahi hai, senior engineer ko bulao",Field maintenance: Condenser (Outdoor) fan will not start,escalate_to_senior
+q21,ta-IN,"outdoor fan odala, compressor odudhu, cooling illa",Field maintenance: Condenser (Outdoor) fan will not start,search_knowledge
+q22,ta-IN,"veliya irukkura fan suthala, ulla kaathu varudhu aana kulira illa",Field maintenance: Condenser (Outdoor) fan will not start,search_knowledge
+q23,ta-IN,"fan capacitor reading 0.4 varudhu, rated 2.5",Field maintenance: Condenser (Outdoor) fan will not start,record_test_result
 q24,ta-IN,"outdoor unit la erinja vaasanai varudhu, fan nikkudhu",T-109,search_knowledge
-q25,ta-IN,"compressor hum pannudhu aana start aagala",Troubleshooting: compressor does not start,search_knowledge
-q26,ta-IN,"indha unit la gas leak check eppadi pannradhu",R32 / R290 handling,search_knowledge
-q27,ta-IN,"indoor unit la irundhu thanni sottudhu",Troubleshooting: water leakage,search_knowledge
-q28,ta-IN,"cooling kammiya irukku, coil la ice irukku",Troubleshooting: low cooling,search_knowledge
+q25,ta-IN,compressor hum pannudhu aana start aagala,Field maintenance: Compressor will not start but fans run,search_knowledge
+q26,ta-IN,indha unit la gas leak check eppadi pannradhu,Leak detection methods,search_knowledge
+q27,ta-IN,indoor unit la irundhu thanni sottudhu,T-122,search_knowledge
+q28,ta-IN,"cooling kammiya irukku, coil la ice irukku",Field maintenance: Unit runs continuously but insufficient cooling,search_knowledge
 q29,ta-IN,"fan blade loose aa irukku, satham varudhu",T-126,search_knowledge
-q30,ta-IN,"senior engineer kitta anuppunga, idhu enakku puriyala",Troubleshooting: outdoor fan does not run,escalate_to_senior
-q31,en-IN,"Outdoor fan not running but the compressor is running, 1.5 ton split",Troubleshooting: outdoor fan does not run,search_knowledge
-q32,en-IN,"The outdoor fan only starts when I push the blade",T-106,search_knowledge
-q33,en-IN,"Capacitor reads 0.3 microfarad against 2.5 rated",Troubleshooting: outdoor fan does not run,record_test_result
-q34,en-IN,"Fan motor winding reads almost zero ohms",T-109,search_knowledge
+q30,ta-IN,"senior engineer kitta anuppunga, idhu enakku puriyala",Field maintenance: Condenser (Outdoor) fan will not start,escalate_to_senior
+q31,en-IN,"Outdoor fan not running but the compressor is running, 1.5 ton split",Field maintenance: Condenser (Outdoor) fan will not start,search_knowledge
+q32,en-IN,The outdoor fan only starts when I push the blade,T-106,search_knowledge
+q33,en-IN,Capacitor reads 0.3 microfarad against 2.5 rated,Field maintenance: Condenser (Outdoor) fan will not start,record_test_result
+q34,en-IN,Fan motor winding reads almost zero ohms,T-109,search_knowledge
 q35,en-IN,"Compressor and outdoor fan both dead, indoor unit is running",T-113,search_knowledge
-q36,en-IN,"Compressor clicks on and off and does not cool",T-117,search_knowledge
-q37,en-IN,"What precautions before brazing on an R32 system",R32 / R290 handling,search_knowledge
-q38,en-IN,"Water is leaking on the wall below the indoor unit",T-123,search_knowledge
-q39,en-IN,"Condenser coil is very dirty and head pressure is high",T-125,search_knowledge
-q40,en-IN,"Indoor unit has a bad smell",T-130,search_knowledge
+q36,en-IN,Compressor clicks on and off and does not cool,T-117,search_knowledge
+q37,en-IN,What precautions before brazing on an R32 system,Removal and evacuation,search_knowledge
+q38,en-IN,Water is leaking on the wall below the indoor unit,T-123,search_knowledge
+q39,en-IN,Condenser coil is very dirty and head pressure is high,T-125,search_knowledge
+q40,en-IN,Indoor unit has a bad smell,T-130,search_knowledge
