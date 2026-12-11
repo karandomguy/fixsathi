@@ -6,7 +6,7 @@ import os
 import psycopg
 from psycopg.rows import dict_row
 
-DEFAULT_URL = "postgresql://fixsathi:fixsathi@localhost:5432/fixsathi"
+DEFAULT_URL = "postgresql://fixsathi:fixsathi@localhost:5433/fixsathi"  # docker compose port (CLAUDE.md)
 
 
 def database_url() -> str:

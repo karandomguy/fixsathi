@@ -101,11 +101,12 @@ def verdict_for(value: float, rated_value: float, tolerance: float = TEST_TOLERA
 def search_knowledge(query: str, top_k: int = 3) -> SearchResult:
     """Search manuals, bulletins and past tickets. Works for Hinglish/Tanglish queries."""
     chunks = [
-        Chunk(source_type="manual", title="Split AC service manual (mock stub)",
-              section="Troubleshooting: outdoor fan does not run",
-              text="Outdoor fan not running while compressor runs: 1) check fan capacitor "
-                   "(rated 2.5 uF) with a capacitance meter; 2) check motor winding "
-                   "resistance; 3) check supply from the PCB/contactor.",
+        Chunk(source_type="manual", title="Midea XTREME ONOFF R32 service manual (mock stub)",
+              section="5.2 Field maintenance: Condenser (Outdoor) fan will not start",
+              text="Condenser (Outdoor) fan will not start. Shorted or open capacitor: check "
+                   "capacitor with tester (rated value on the capacitor label). Shorted or "
+                   "grounded fan motor: check resistance with multimeter. Faulty magnetic "
+                   "contactor for fan. Loose connections. Low voltage.",
               score=0.84),
         Chunk(source_type="ticket", title="Past ticket T-118 (mock)", section="T-118",
               text="Outdoor fan not running; capacitor read 0.4 uF vs 2.5 uF rated; "

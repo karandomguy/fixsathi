@@ -121,7 +121,7 @@ Cancelled (no, timeout, unclear twice, interruption, new tool call): `"ok": fals
 ### latency
 One per agent turn. Definition: `contracts/latency.md`.
 ```json
-{"type": "latency", "turn_id": 3, "first_audio_ms": 820, "had_tool_call": true, "tools": [{"name": "search_knowledge", "ms": 210}], "p50_ms": 900, "p95_ms": 1600}
+{"type": "latency", "turn_id": 3, "first_audio_ms": 820, "start_source": "gemini_vad", "had_tool_call": true, "tools": [{"name": "search_knowledge", "ms": 210}], "p50_ms": 900, "p95_ms": 1600}
 ```
 
 ### error

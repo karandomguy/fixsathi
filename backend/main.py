@@ -6,13 +6,22 @@ import os
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, WebSocket
+from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv()
 
+from backend.actions.supervisor_api import router as supervisor_router  # noqa: E402
 from backend.agent.bridge import Bridge  # noqa: E402
 
 logging.basicConfig(level=logging.INFO)
 app = FastAPI(title="FixSathi")
+app.include_router(supervisor_router)   # Feature F's console reads escalations here (card D)
+
+# The supervisor console and phone page may be served from another origin once deployed.
+_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+if _origins:
+    app.add_middleware(CORSMiddleware, allow_origins=_origins, allow_methods=["GET", "POST"],
+                       allow_headers=["*"])
 
 # Tests replace these with fakes; in production they are built on first use.
 app.state.connector = None
@@ -37,10 +46,18 @@ def _deps():
 
 
 def _actions() -> dict:
-    """Real tool code that replaces contract stubs. SEARCH=db once scripts/ingest.py has run."""
+    """Real tool code that replaces contract stubs.
+
+    ACTIONS=db: Feature D's mock company systems on Postgres (run `python db/seed_db.py` first).
+    SEARCH=db: Feature B's search over `chunks` (run `python scripts/ingest.py` first).
+    Unset, the agent uses the contract stubs (tests rely on that).
+    """
     if app.state.actions is not None:
         return app.state.actions
     acts = {}
+    if os.getenv("ACTIONS", "stub") == "db":
+        from backend.actions.tools import TOOLS as D_TOOLS
+        acts.update(D_TOOLS)
     if os.getenv("SEARCH", "stub") == "db":
         from backend.knowledge.search import search_knowledge
         acts["search_knowledge"] = search_knowledge
@@ -51,6 +68,14 @@ def _parts() -> dict:
     """The parts catalogue Gemini is told about. Filled from D's stock tables when ACTIONS=db."""
     if app.state.parts is None:
         app.state.parts = {}
+        if os.getenv("ACTIONS", "stub") == "db":
+            try:
+                from backend.actions.db import connect
+                with connect() as conn, conn.cursor() as cur:
+                    cur.execute("SELECT DISTINCT part_code, part_name FROM parts_stock ORDER BY part_code")
+                    app.state.parts = {r["part_code"]: r["part_name"] for r in cur.fetchall()}
+            except Exception as e:  # noqa: BLE001  no seeds yet: Gemini just gets no catalogue
+                logging.getLogger("fixsathi").warning("parts catalogue not loaded: %s", e)
     return app.state.parts
 
 
