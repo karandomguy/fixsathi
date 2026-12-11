@@ -38,7 +38,10 @@ def main() -> None:
     qv = np.array(emb.embed(texts, "RETRIEVAL_QUERY"), dtype=np.float32)
     meta = {"chunks": [{"source_type": r[0], "title": r[1], "section": r[2], "text": r[3]} for r in rows],
             "questions": questions, "off_topic": OFF_TOPIC}
-    np.savez_compressed(Path(a.out).expanduser(), chunk_vecs=np.array([r[4] for r in rows], dtype=np.float32),
+    def as_list(v):            # pgvector returns Vector, numpy arrays or lists depending on version
+        return v.to_list() if hasattr(v, "to_list") else list(v)
+    np.savez_compressed(Path(a.out).expanduser(),
+                        chunk_vecs=np.array([as_list(r[4]) for r in rows], dtype=np.float32),
                         query_vecs=qv, meta=np.array(json.dumps(meta)))
     print(f"wrote {len(rows)} chunk vectors and {len(texts)} query vectors to {a.out}")
 
