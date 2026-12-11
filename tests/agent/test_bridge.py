@@ -164,7 +164,7 @@ def test_unknown_job_is_an_error():
 
 
 def test_read_tool_answered_with_stub():
-    fake = FakeConnector([WAIT_AUDIO, tool("search_knowledge", query="outdoor fan not running"), done()])
+    fake = FakeConnector([WAIT_AUDIO, tool("search_knowledge", query="outdoor fan not running"), done(), audio(), done()])
     run(fake, actions=[send_audio, recv_until(lambda e: e["type"] == "status" and e["state"] == "thinking"),
                        recv_until(lambda e: e["type"] == "status" and e["state"] == "listening"), end])
     assert fake.sessions[0].tool_responses and fake.sessions[0].tool_responses[0].name == "search_knowledge"
@@ -176,3 +176,15 @@ def test_pause_stops_forwarding_audio():
     run(fake, actions=[recv_until(lambda e: e.get("state") == "listening"), pause,
                        recv_until(lambda e: e.get("state") == "paused"), send_audio, end])
     assert fake.sessions[0].audio_in == []
+
+
+def test_answer_after_tool_call_stays_in_same_turn():
+    """Gemini ends a turn on the tool call, then speaks the answer in the next one."""
+    fake = FakeConnector([WAIT_AUDIO, heard("fan nahi chal raha"), tool("search_knowledge", query="fan"), done(),
+                          said("Capacitor check karo."), audio(), done()])
+    ev = run(fake, actions=[send_audio, recv_until(lambda e: e.get("speaker") == "agent" and e.get("final")),
+                            recv_until(lambda e: e.get("state") == "listening"), end])
+    finals = [e for e in ev if e["type"] == "transcript" and e["final"]]
+    assert [(e["speaker"], e["turn_id"]) for e in finals] == [("technician", 1), ("agent", 1)]
+    states = [e["state"] for e in ev if e["type"] == "status"]
+    assert states[:4] == ["listening", "thinking", "speaking", "listening"]

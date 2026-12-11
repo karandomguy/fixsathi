@@ -50,6 +50,7 @@ class Bridge:
         self.state = ""
         self.turn_id = 0
         self.in_turn = False              # technician turn opened, agent reply not complete
+        self.awaiting_answer = False      # tool result sent; Gemini speaks in a following turn
         self.heard: list[str] = []
         self.said: list[str] = []
 
@@ -210,7 +211,9 @@ class Bridge:
                 result = await self.tool_handler(self, fc)
                 responses.append(types.FunctionResponse(id=fc.id, name=fc.name, response=result))
             await gs.send_tool_response(function_responses=responses)
+            self.awaiting_answer = True
         if msg.data:
+            self.awaiting_answer = False
             await self.open_turn()
             await self.set_status("speaking")
             await self.ws.send_bytes(msg.data)
@@ -226,10 +229,11 @@ class Bridge:
             self.said.append(sc.output_transcription.text)
             await self.send_transcript("agent", self.said, final=False)
         if sc.interrupted:
+            self.awaiting_answer = False
             await self.send({"type": "interrupted", "turn_id": self.turn_id})
             await self.close_turn()
-        if sc.turn_complete:
-            await self.close_turn()
+        if sc.turn_complete and not self.awaiting_answer:
+            await self.close_turn()   # a turn that ends on a tool call stays open for the answer
         return False
 
     async def send_transcript(self, speaker: str, parts: list[str], final: bool) -> None:

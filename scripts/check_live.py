@@ -62,7 +62,33 @@ async def main(wav_path: str | None) -> None:
             print(f"Technician (text): {QUESTION}")
             await session.send_realtime_input(text=QUESTION)
 
-        audio, first_audio, said = bytearray(), None, []
+        audio, said, timings = bytearray(), [], {}
+        try:
+            await asyncio.wait_for(listen(session, audio, said, timings), timeout=30)
+        except asyncio.TimeoutError:
+            print("  (stopped after 30 s)")
+        first_audio = timings.get("first_audio")
+
+    out = Path("out_reply.wav")
+    with wave.open(str(out), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(AGENT_SAMPLE_RATE_HZ)
+        w.writeframes(bytes(audio))
+    print(f"FixSathi said: {''.join(said).strip() or '(no transcript)'}")
+    if first_audio:
+        print(f"Time to first audio: {(first_audio - t0) * 1000:.0f} ms (from this laptop, incl. network)")
+    print(f"Saved {len(audio) / (2 * AGENT_SAMPLE_RATE_HZ):.1f} s of audio to {out}. Play it to check the voice.")
+    if not audio:
+        sys.exit("No audio came back: check the model name, region and that Vertex AI is enabled.")
+
+
+async def listen(session, audio: bytearray, said: list, timings: dict) -> None:
+    """Receive until Gemini finishes a spoken answer.
+
+    Gemini can mark a turn complete right after a tool call; the spoken answer to the tool
+    result then arrives in the next turn, so we keep listening until audio has come.
+    """
+    waiting_for_answer = False
+    while True:
         async for msg in session.receive():
             if msg.tool_call:
                 responses = []
@@ -75,28 +101,17 @@ async def main(wav_path: str | None) -> None:
                         result = {"skipped": "write tools are not run in this check"}
                     responses.append(types.FunctionResponse(id=fc.id, name=fc.name, response={"result": result}))
                 await session.send_tool_response(function_responses=responses)
+                waiting_for_answer = True
             if msg.data:
-                if first_audio is None:
-                    first_audio = time.perf_counter()
+                timings.setdefault("first_audio", time.perf_counter())
                 audio.extend(msg.data)
             sc = msg.server_content
             if sc and sc.input_transcription and sc.input_transcription.text:
                 print(f"  heard: {sc.input_transcription.text}")
             if sc and sc.output_transcription and sc.output_transcription.text:
                 said.append(sc.output_transcription.text)
-            if sc and sc.turn_complete:
-                break
-
-    out = Path("out_reply.wav")
-    with wave.open(str(out), "wb") as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(AGENT_SAMPLE_RATE_HZ)
-        w.writeframes(bytes(audio))
-    print(f"FixSathi said: {''.join(said).strip() or '(no transcript)'}")
-    if first_audio:
-        print(f"Time to first audio: {(first_audio - t0) * 1000:.0f} ms (from this laptop, incl. network)")
-    print(f"Saved {len(audio) / (2 * AGENT_SAMPLE_RATE_HZ):.1f} s of audio to {out}. Play it to check the voice.")
-    if not audio:
-        sys.exit("No audio came back: check the model name, region and that Vertex AI is enabled.")
+            if sc and sc.turn_complete and (audio or not waiting_for_answer):
+                return
 
 
 async def send_wav(session, path: str) -> None:
