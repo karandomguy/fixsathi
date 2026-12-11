@@ -25,6 +25,8 @@ class Store(Protocol):
     async def audit(self, session_id: str, job_id: str, tool: str, params: dict, result: dict,
                     confirmed_by_voice: bool, transcript: str | None) -> None: ...
     async def has_failed_test(self, session_id: str) -> bool: ...
+    async def record_turn(self, session_id: str, turn_id: int, row: dict) -> None: ...
+    async def turn_rows(self, session_id: str | None = None) -> list[dict]: ...
 
 
 class PgStore:
@@ -100,6 +102,23 @@ class PgStore:
                                   "AND result->>'verdict' = 'FAIL' LIMIT 1", (session_id,))
             return await cur.fetchone() is not None
 
+    async def record_turn(self, session_id: str, turn_id: int, row: dict) -> None:
+        from psycopg.types.json import Jsonb
+        async with await self._conn() as c:
+            await c.execute("INSERT INTO turns (session_id, turn_id, first_audio_ms, start_source, had_tool_call, "
+                            "tools) VALUES (%s, %s, %s, %s, %s, %s)",
+                            (session_id, turn_id, row["first_audio_ms"], row["start_source"], row["had_tool_call"],
+                             Jsonb(row["tools"])))
+
+    async def turn_rows(self, session_id: str | None = None) -> list[dict]:
+        q = "SELECT session_id, turn_id, first_audio_ms, start_source, had_tool_call, tools FROM turns"
+        async with await self._conn() as c:
+            cur = await (c.execute(q + " WHERE session_id = %s ORDER BY id", (session_id,)) if session_id
+                         else c.execute(q + " ORDER BY id"))
+            rows = await cur.fetchall()
+        keys = ("session_id", "turn_id", "first_audio_ms", "start_source", "had_tool_call", "tools")
+        return [dict(zip(keys, r)) for r in rows]
+
 
 class MemoryStore:
     """Same behaviour as PgStore, for tests only."""
@@ -108,6 +127,7 @@ class MemoryStore:
         self.jobs = jobs
         self.sessions: dict[str, dict] = {}
         self.audit_log: list[dict] = []
+        self.turns: list[dict] = []
 
     async def get_job(self, job_id: str) -> dict | None:
         job = self.jobs.get(job_id)
@@ -150,3 +170,9 @@ class MemoryStore:
     async def has_failed_test(self, session_id: str) -> bool:
         return any(a["session_id"] == session_id and a["tool"] == "record_test_result"
                    and a["result"].get("verdict") == "FAIL" for a in self.audit_log)
+
+    async def record_turn(self, session_id: str, turn_id: int, row: dict) -> None:
+        self.turns.append({"session_id": session_id, "turn_id": turn_id, **row})
+
+    async def turn_rows(self, session_id: str | None = None) -> list[dict]:
+        return [t for t in self.turns if session_id is None or t["session_id"] == session_id]

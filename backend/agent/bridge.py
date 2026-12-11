@@ -10,6 +10,7 @@ import asyncio
 import collections
 import json
 import logging
+import time
 import uuid
 from typing import Any, Callable
 
@@ -20,6 +21,7 @@ from contracts.ws_events import MIC_SAMPLE_RATE_HZ
 from backend.agent.live import Connector
 from backend.agent.store import Store
 from backend.agent.tools import AgentTools
+from backend.metrics.latency import TurnTimer, percentile
 
 log = logging.getLogger("fixsathi.agent")
 
@@ -51,6 +53,8 @@ class Bridge:
         self.heard_done = False           # technician's part of this turn already finalised
         self.held: collections.deque[bytes] = collections.deque(maxlen=HOLD_CHUNKS)
         self.notes: list[str] = []        # system notes waiting for the agent to finish its turn
+        self.timer = TurnTimer()          # latency, contracts/latency.md (card C)
+        self.audio_in_turn = False        # first reply audio of this turn already measured
 
     # ------------------------------------------------------------------ sending to the phone
     async def send(self, event: dict) -> None:
@@ -177,6 +181,7 @@ class Bridge:
                 if self.gemini is None:          # still connecting: keep it, send on connect
                     self.held.append(frame["bytes"])
                     continue
+                self.timer.feed_mic(frame["bytes"])
                 try:
                     await self.gemini.send_realtime_input(
                         audio=types.Blob(data=frame["bytes"], mime_type=MIC_MIME))
@@ -185,6 +190,15 @@ class Bridge:
             elif frame.get("text"):
                 if await self.on_control(frame["text"]):
                     return
+
+    async def measure_turn(self) -> None:
+        row = self.timer.first_audio()
+        if row is None:
+            return
+        await self.store.record_turn(self.session_id, self.turn_id, row)
+        mine = [r["first_audio_ms"] for r in await self.store.turn_rows(self.session_id)]
+        await self.send({"type": "latency", "turn_id": self.turn_id, **row,
+                         "p50_ms": percentile(mine, 50), "p95_ms": percentile(mine, 95)})
 
     async def flush_held(self, gs: Any) -> None:
         """Send the audio the technician spoke while Gemini was connecting."""
@@ -224,6 +238,8 @@ class Bridge:
             self.in_turn = True
             self.turn_id = await self.store.next_turn(self.session_id)
             self.heard, self.said, self.heard_done = [], [], False
+            self.audio_in_turn = False
+            self.timer.new_turn()
 
     async def finish_technician(self) -> None:
         """The agent started answering: the technician's words for this turn are final."""
@@ -240,6 +256,8 @@ class Bridge:
             self.handle = msg.session_resumption_update.new_handle
             await self.store.save_handle(self.session_id, self.handle)
             await self.send_ready()
+        if _speech_ended(msg):
+            self.timer.on_vad_end()
         if msg.go_away is not None:
             log.info("gemini go_away, reconnecting with handle")
             return True
@@ -249,7 +267,9 @@ class Bridge:
             await self.set_status("thinking")
             responses = []
             for fc in msg.tool_call.function_calls or []:
+                t0 = time.perf_counter()
                 result = await self.tools.handle(fc)
+                self.timer.add_tool(fc.name or "", (time.perf_counter() - t0) * 1000)
                 responses.append(types.FunctionResponse(id=fc.id, name=fc.name, response=result))
             await gs.send_tool_response(function_responses=responses)
             self.awaiting_answer = True
@@ -257,6 +277,9 @@ class Bridge:
             self.awaiting_answer = False
             await self.open_turn()
             await self.finish_technician()
+            if not self.audio_in_turn:
+                self.audio_in_turn = True
+                await self.measure_turn()
             await self.set_status("speaking")
             await self.ws.send_bytes(msg.data)
         sc = msg.server_content
@@ -295,3 +318,12 @@ class Bridge:
         await self.set_status("paused" if self.paused else "listening")
         while self.notes:
             await self.send_note(self.notes.pop(0))
+
+
+def _speech_ended(msg: types.LiveServerMessage) -> bool:
+    """Gemini's end-of-user-speech signal, in either of the two forms the Live API has."""
+    va = msg.voice_activity
+    if va is not None and va.voice_activity_type == types.VoiceActivityType.ACTIVITY_END:
+        return True
+    sig = msg.voice_activity_detection_signal
+    return sig is not None and sig.vad_signal_type == types.VadSignalType.VAD_SIGNAL_TYPE_EOS

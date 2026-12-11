@@ -21,14 +21,18 @@ app.state.actions = None            # real tool functions (B, D) plug in here at
 app.state.confirm_timeout_s = None  # tests shorten the 30 s read-back timeout
 
 
+def _store():
+    if app.state.store is None:
+        from backend.agent.store import PgStore
+        app.state.store = PgStore()
+    return app.state.store
+
+
 def _deps():
     if app.state.connector is None:
         from backend.agent.live import GeminiConnector
         app.state.connector = GeminiConnector()
-    if app.state.store is None:
-        from backend.agent.store import PgStore
-        app.state.store = PgStore()
-    return app.state.connector, app.state.store
+    return app.state.connector, _store()
 
 
 def _actions() -> dict:
@@ -45,6 +49,13 @@ def _actions() -> dict:
 @app.get("/health")
 def health() -> dict:
     return {"ok": True}
+
+
+@app.get("/metrics/latency")
+async def metrics_latency(session_id: str | None = None) -> dict:
+    """p50/p95 time to first reply audio, overall and split by tool use (contracts/latency.md)."""
+    from backend.metrics.latency import summary
+    return summary(await _store().turn_rows(session_id))
 
 
 @app.websocket("/ws/session")
