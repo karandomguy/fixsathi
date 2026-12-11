@@ -76,7 +76,11 @@ def main(path: Path = ROOT / "eval" / "questions.csv") -> None:
         print(f"(not counted: {len(tool_only)} escalation questions {[r['qid'] for r in tool_only]}; "
               "they test the escalate tool in the voice eval, not a document match)")
     print("\nTop score spread")
-    print(f"  answerable questions: min {min(answerable):.2f}  median {statistics.median(answerable):.2f}")
+    q = sorted(answerable)
+    print(f"  answerable questions: min {q[0]:.2f}  10th pct {q[len(q) // 10]:.2f}  "
+          f"median {statistics.median(q):.2f}")
+    print("  answerable top scores: " + " ".join(f"{x:.2f}" for x in q))
+    print("  off-topic top scores:  " + " ".join(f"{x:.2f}" for x in sorted(off)))
     print(f"  off-topic questions:  max {max(off):.2f}  median {statistics.median(off):.2f}")
     s = suggest_threshold(answerable, off)
     print(f"  current GROUNDED_THRESHOLD {GROUNDED_THRESHOLD:.2f}, suggested {s:.2f}"
