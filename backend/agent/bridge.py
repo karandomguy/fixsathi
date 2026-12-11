@@ -351,6 +351,8 @@ class Bridge:
     async def send_transcript(self, speaker: str, parts: list[str], final: bool) -> None:
         text = "".join(parts).strip()
         if text:
+            if final:   # the conversation in the backend log, for reviewing real sessions
+                log.info("[%s turn %s] %s: %s", self.session_id, self.turn_id, speaker, text)
             await self.send({"type": "transcript", "turn_id": self.turn_id, "speaker": speaker,
                              "text": text, "final": final})
 

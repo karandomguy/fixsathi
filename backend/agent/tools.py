@@ -211,6 +211,7 @@ class AgentTools:
         if not pending or not text.strip():
             return
         verdict = classify_reply(text)
+        log.info("read-back answer for %s: %r -> %s", pending["tool"], text, verdict)
         if verdict == "yes":
             await self.confirm(pending, text)
         elif verdict == "no":
@@ -236,6 +237,7 @@ class AgentTools:
             await self.b.tell_gemini(f"{tool} failed: {e}. Tell the technician and offer escalation.")
             return
         self.done_actions[_key(tool, params)] = result
+        log.info("ran %s after a spoken yes -> %s", tool, _short(result))
         await self.b.store.audit(self.b.session_id, params.get("job_id", ""), tool, params, result, True,
                                  transcript)
         await self.b.send({"type": "action_done", "action_id": pending["action_id"], "tool": tool,
@@ -254,6 +256,7 @@ class AgentTools:
         await self.b.store.set_pending(self.b.session_id, None, 0)
         self.has_pending = False
         self.readback_playing = False
+        log.info("cancelled %s (%s)", pending["tool"], reason)
         await self.b.send({"type": "action_done", "action_id": pending["action_id"], "tool": pending["tool"],
                            "ok": False, "cancelled": True, "result": {"reason": reason}})
         if reason != "superseded":
