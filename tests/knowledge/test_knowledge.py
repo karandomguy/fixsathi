@@ -128,3 +128,9 @@ def test_off_topic_is_not_grounded(loaded_db):
     from backend.knowledge.search import search_knowledge
     r = search_knowledge("mobile phone screen crack ho gaya", url=loaded_db)
     assert r["grounded"] is False
+
+
+def test_one_chunk_per_bulletin_in_the_top_results(loaded_db):
+    from backend.knowledge.search import search_knowledge
+    r = search_knowledge("R32 flammable no flame leak detector", top_k=3, url=loaded_db)
+    assert sum(1 for c in r["chunks"] if c["source_type"] == "bulletin") <= 1

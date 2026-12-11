@@ -54,6 +54,8 @@ def main(path: Path = ROOT / "eval" / "questions.csv") -> None:
     by_lang: dict[str, list[bool]] = defaultdict(list)
     answerable = []
     misses = []
+    tool_only = [r for r in rows if r.get("expected_tool") == "escalate_to_senior"]
+    rows = [r for r in rows if r.get("expected_tool") != "escalate_to_senior"]
     for r in rows:
         res = search_knowledge(r["text"], top_k=3)
         ok = hit(r["expected_source"], res["chunks"])
@@ -70,6 +72,9 @@ def main(path: Path = ROOT / "eval" / "questions.csv") -> None:
     for lang, v in sorted(by_lang.items()):
         print(f"{lang:10} {len(v):9d} {100 * sum(v) / len(v):9.0f}%")
     print(f"{'all':10} {len(total):9d} {100 * sum(total) / max(1, len(total)):9.0f}%")
+    if tool_only:
+        print(f"(not counted: {len(tool_only)} escalation questions {[r['qid'] for r in tool_only]}; "
+              "they test the escalate tool in the voice eval, not a document match)")
     print("\nTop score spread")
     print(f"  answerable questions: min {min(answerable):.2f}  median {statistics.median(answerable):.2f}")
     print(f"  off-topic questions:  max {max(off):.2f}  median {statistics.median(off):.2f}")

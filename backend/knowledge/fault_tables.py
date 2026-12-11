@@ -84,6 +84,22 @@ def _rows(page, cols: list[dict]) -> dict[str, list[dict]]:
     return rows
 
 
+FIELD_WORDS = [            # the manual's wording -> how technicians say it (search only)
+    (r"condenser \(outdoor\) fan", "outdoor unit fan, outside fan"),
+    (r"evaporator \(indoor\) fan", "indoor unit fan, blower"),
+    (r"will not start", "not running, not working, does not spin, stopped"),
+    (r"insufficient cooling", "cooling is low, not cooling enough"),
+    (r"too cool", "room too cold, overcooling"),
+    (r"short-cycles|shortly stops|starts up and stops frequently", "trips, keeps switching on and off"),
+    (r"noisy", "making noise, sound"),
+]
+
+
+def field_words(symptom: str) -> str:
+    s = symptom.lower()
+    return "; ".join(words for pat, words in FIELD_WORDS if re.search(pat, s))
+
+
 def fault_table_chunks(pdf_path: Path) -> tuple[list[tuple[str, str]], set[int]]:
     """([(section, text)], 0-based page numbers used). Empty if the PDF has no grid tables."""
     import pdfplumber
@@ -112,6 +128,9 @@ def fault_table_chunks(pdf_path: Path) -> tuple[list[tuple[str, str]], set[int]]
         if not causes:
             continue
         lines = [f"{symptom}. Possible causes and how to test them (manual {table.lower()} table):"]
+        alias = field_words(symptom)
+        if alias:
+            lines.insert(1, f"In field words: {alias}.")
         lines += [f"- {c['cause']}: {c['test'] or 'see manual'}" for c in causes]
         chunks.append((f"{table}: {symptom}", "\n".join(lines)))
     return chunks, used
