@@ -43,14 +43,25 @@ class LiveSession(Protocol):
 
 
 class Connector(Protocol):
-    def connect(self, resume_handle: str | None, job: dict) -> Any:
+    def connect(self, resume_handle: str | None, job: dict, lang: str = "hi-IN") -> Any:
         """Async context manager yielding a LiveSession."""
 
 
-def build_config(resume_handle: str | None, job: dict) -> types.LiveConnectConfig:
+LANGUAGE_LINES = {
+    "hi-IN": "Technician's language: Hinglish. Reply in Hinglish (Hindi with English technical words, "
+             "Latin script), even if his words are transcribed in Devanagari. Switch only if he speaks "
+             "another language.",
+    "ta-IN": "Technician's language: Tanglish. Reply in Tanglish (Tamil with English technical words). "
+             "Switch only if he speaks another language.",
+    "en-IN": "Technician's language: Indian English. Reply in simple English.",
+}
+
+
+def build_config(resume_handle: str | None, job: dict, lang: str = "hi-IN") -> types.LiveConnectConfig:
     job_line = (
         f"Current job {job.get('job_id')}: {job.get('appliance')}, {job.get('unit_type')}, "
-        f"refrigerant {job.get('refrigerant')}, complaint: {job.get('complaint')}."
+        f"refrigerant {job.get('refrigerant')}, complaint: {job.get('complaint')}.\n"
+        f"{LANGUAGE_LINES.get(lang, LANGUAGE_LINES['hi-IN'])}"
     )
     return types.LiveConnectConfig(
         response_modalities=["AUDIO"],
@@ -75,6 +86,6 @@ class GeminiConnector:
         self.client = genai.Client(vertexai=True, project=project, location=LOCATION)
 
     @asynccontextmanager
-    async def connect(self, resume_handle: str | None, job: dict):
-        async with self.client.aio.live.connect(model=MODEL, config=build_config(resume_handle, job)) as s:
+    async def connect(self, resume_handle: str | None, job: dict, lang: str = "hi-IN"):
+        async with self.client.aio.live.connect(model=MODEL, config=build_config(resume_handle, job, lang)) as s:
             yield s

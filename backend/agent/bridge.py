@@ -7,6 +7,7 @@ Tool calls, the read-back gate and the safety rule live in backend/agent/tools.p
 from __future__ import annotations
 
 import asyncio
+import collections
 import json
 import logging
 import uuid
@@ -25,6 +26,7 @@ log = logging.getLogger("fixsathi.agent")
 START_TIMEOUT_S = 10
 MAX_RECONNECTS = 3
 MIC_MIME = f"audio/pcm;rate={MIC_SAMPLE_RATE_HZ}"
+HOLD_CHUNKS = 250                 # mic audio kept while Gemini connects: 250 x 40 ms = 10 s
 
 class Bridge:
     def __init__(self, ws: WebSocket, connector: Connector, store: Store,
@@ -47,6 +49,7 @@ class Bridge:
         self.heard: list[str] = []
         self.said: list[str] = []
         self.heard_done = False           # technician's part of this turn already finalised
+        self.held: collections.deque[bytes] = collections.deque(maxlen=HOLD_CHUNKS)
 
     # ------------------------------------------------------------------ sending to the phone
     async def send(self, event: dict) -> None:
@@ -84,9 +87,10 @@ class Bridge:
         failures = 0
         while not self.ended:
             try:
-                async with self.connector.connect(self.handle, self.job) as gs:
+                async with self.connector.connect(self.handle, self.job, self.lang) as gs:
                     self.gemini, failures = gs, 0
                     await self.send_ready()
+                    await self.flush_held(gs)
                     await self.tools.resume_pending()
                     await self.set_status("paused" if self.paused else "listening")
                     downlink = asyncio.create_task(self.downlink(gs))
@@ -157,15 +161,24 @@ class Bridge:
             if frame.get("type") == "websocket.disconnect":
                 return
             if frame.get("bytes") is not None:
-                if self.gemini is not None and not self.paused:
-                    try:
-                        await self.gemini.send_realtime_input(
-                            audio=types.Blob(data=frame["bytes"], mime_type=MIC_MIME))
-                    except Exception as e:  # noqa: BLE001  downlink notices the drop
-                        log.info("audio send failed: %s", e)
+                if self.paused:
+                    continue
+                if self.gemini is None:          # still connecting: keep it, send on connect
+                    self.held.append(frame["bytes"])
+                    continue
+                try:
+                    await self.gemini.send_realtime_input(
+                        audio=types.Blob(data=frame["bytes"], mime_type=MIC_MIME))
+                except Exception as e:  # noqa: BLE001  downlink notices the drop
+                    log.info("audio send failed: %s", e)
             elif frame.get("text"):
                 if await self.on_control(frame["text"]):
                     return
+
+    async def flush_held(self, gs: Any) -> None:
+        """Send the audio the technician spoke while Gemini was connecting."""
+        while self.held:
+            await gs.send_realtime_input(audio=types.Blob(data=self.held.popleft(), mime_type=MIC_MIME))
 
     async def on_control(self, text: str) -> bool:
         """Handle a JSON event from the phone. Returns True when the session should end."""

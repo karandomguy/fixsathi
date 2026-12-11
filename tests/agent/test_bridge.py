@@ -72,9 +72,13 @@ class FakeConnector:
         self.handles: list[str | None] = []
         self.sessions: list[FakeSession] = []
 
+    connect_delay = 0.0
+
     @asynccontextmanager
-    async def connect(self, resume_handle, job):
+    async def connect(self, resume_handle, job, lang="hi-IN"):
+        await asyncio.sleep(self.connect_delay)
         self.handles.append(resume_handle)
+        self.langs = getattr(self, "langs", []) + [lang]
         s = FakeSession(self.scripts.pop(0) if self.scripts else [])
         self.sessions.append(s)
         yield s
@@ -193,3 +197,18 @@ def test_answer_after_tool_call_stays_in_same_turn():
     assert [(e["speaker"], e["turn_id"]) for e in finals] == [("technician", 1), ("agent", 1)]
     states = [e["state"] for e in ev if e["type"] == "status"]
     assert states[:4] == ["listening", "thinking", "speaking", "listening"]
+
+
+def test_audio_spoken_while_connecting_is_not_lost():
+    fake = FakeConnector([])
+    fake.connect_delay = 0.3
+    app.state.actions, app.state.confirm_timeout_s = None, None
+    app.state.connector, app.state.store = fake, MemoryStore({"4821": JOB})
+    with TestClient(app).websocket_connect("/ws/session") as ws:
+        ws.send_text(json.dumps({"type": "session_start", "job_id": "4821", "language_hint": "ta-IN"}))
+        for _ in range(3):
+            ws.send_bytes(b"\x01\x00" * 640)        # spoken before Gemini is connected
+        assert json.loads(ws.receive_text())["type"] == "session_ready"
+        ws.receive_text()                            # status
+        end(ws, [])
+    assert len(fake.sessions[0].audio_in) == 3 and fake.langs == ["ta-IN"]
