@@ -192,6 +192,7 @@ class Bridge:
                     continue
                 if self.gemini is None:          # still connecting: keep it, send on connect
                     self.held.append(frame["bytes"])
+                    self.timer.feed_mic(frame["bytes"])   # it is still real speech, in real time
                     continue
                 self.timer.feed_mic(frame["bytes"])
                 try:

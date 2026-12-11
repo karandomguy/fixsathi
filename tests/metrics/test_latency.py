@@ -117,3 +117,23 @@ def test_bridge_sends_latency_and_stores_the_turn():
         app.state.store = store
         m = c.get("/metrics/latency").json()
     assert m["all"]["turns"] == 1 and m["with_tool_call"]["turns"] == 1 and sum(m["start_source"].values()) == 1
+
+
+def test_speech_while_connecting_counts_for_latency():
+    """Hands-on run: turn 1 showed 25 ms because speech held during connect never reached the timer."""
+    import asyncio
+    from tests.agent.test_bridge import FakeConnector, end
+    fake = FakeConnector([WAIT_AUDIO, heard("fan nahi chal raha"), vad_end(), said("Theek"), audio(), done()])
+    fake.connect_delay = 0.3
+    store = MemoryStore({"4821": JOB})
+    app.state.actions, app.state.confirm_timeout_s = None, None
+    app.state.connector, app.state.store = fake, store
+    with TestClient(app).websocket_connect("/ws/session") as ws:
+        ws.send_text(json.dumps({"type": "session_start", "job_id": "4821"}))
+        ws.send_bytes(LOUD)                      # spoken before Gemini is connected
+        for _ in range(20):
+            ev = json.loads(ws.receive_text())
+            if ev["type"] == "latency":
+                break
+        end(ws, [])
+    assert ev["type"] == "latency" and ev["start_source"] == "energy" and ev["first_audio_ms"] >= 250
