@@ -13,3 +13,5 @@ service-account*.json
 # large raw audio before trimming
 eval/questions/raw/
 *.zip
+# 52 MB public manual: download it with the command in data/SOURCES.md
+data/manual.pdf
