@@ -134,3 +134,13 @@ def test_one_chunk_per_bulletin_in_the_top_results(loaded_db):
     from backend.knowledge.search import search_knowledge
     r = search_knowledge("R32 flammable no flame leak detector", top_k=3, url=loaded_db)
     assert sum(1 for c in r["chunks"] if c["source_type"] == "bulletin") <= 1
+
+
+def test_pick_reserves_the_best_manual_chunk_and_caps_tickets():
+    from backend.knowledge.search import _pick
+    rows = [(("ticket", "T", "T-112", "", 0.76), 0.79), (("bulletin", "SB", "Cause", "", 0.78), 0.78),
+            (("ticket", "T", "T-108", "", 0.756), 0.77), (("ticket", "T", "T-118", "", 0.75), 0.765),
+            (("manual", "M", "Field maintenance: Condenser (Outdoor) fan will not start", "", 0.725), 0.74)]
+    picked = [r[2] for r in _pick(rows, 3)]
+    assert "Field maintenance: Condenser (Outdoor) fan will not start" in picked
+    assert sum(1 for r in _pick(rows, 3) if r[0] == "ticket") <= 2

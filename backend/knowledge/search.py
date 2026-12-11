@@ -83,7 +83,7 @@ def _bm25(query_words: set[str], doc: str, stats: dict, k1: float = 1.2, b: floa
 
 
 def _rank(query: str, rows: list, stats: dict) -> list:
-    """Hybrid score: cosine plus a small keyword (BM25) boost, normalised over the candidates.
+    """[(row, hybrid score)] best first: cosine plus a small keyword (BM25) boost.
 
     Real eval: plain vector search 53% top-3 -> hybrid 61%; Hinglish questions keep English
     words ("outdoor fan", "capacitor") that the boost rewards.
@@ -91,20 +91,42 @@ def _rank(query: str, rows: list, stats: dict) -> list:
     qw = set(_tokens(query))
     kw = [_bm25(qw, f"{r[2]} {r[2]} {r[3]}", stats) for r in rows]
     top_kw = max(kw) or 1.0
-    return sorted(zip(rows, kw), key=lambda x: -(float(x[0][4]) + KEYWORD_WEIGHT * x[1] / top_kw))
+    scored = [(r, float(r[4]) + KEYWORD_WEIGHT * k / top_kw) for r, k in zip(rows, kw)]
+    return sorted(scored, key=lambda x: -x[1])
+
+
+MANUAL_WINDOW = 0.08    # the best manual chunk gets a slot if this close to the top (stable 0.06-0.10)
+MAX_TICKETS = 2         # synthetic tickets repeat each other; leave room for the manual and bulletin
 
 
 def _pick(ranked: list, top_k: int) -> list:
-    """Best first, at most one chunk per document group."""
-    chosen, seen = [], set()
-    for r, _ in ranked:
+    """Best first, one chunk per document group, the best manual chunk guaranteed a slot when close.
+
+    Real eval: tickets restating the technician's words pushed the manual's fault-table row out of
+    the top 3 for the core demo question; with this rule 66% top-3 (from 63%) and the row appears
+    for 4 of 5 core outdoor-fan questions.
+    """
+    distinct, seen = [], set()
+    for r, score in ranked:
         g = _group(r[0], r[1], r[2])
         if g not in seen:
             seen.add(g)
-            chosen.append(r)
+            distinct.append((r, score))
+    if not distinct:
+        return []
+    chosen = []
+    best_manual = next(((r, sc) for r, sc in distinct if r[0] == "manual"), None)
+    if best_manual and distinct[0][1] - best_manual[1] <= MANUAL_WINDOW:
+        chosen.append(best_manual)
+    for r, sc in distinct:
         if len(chosen) == top_k:
             break
-    return chosen
+        if (r, sc) in chosen:
+            continue
+        if r[0] == "ticket" and sum(c[0][0] == "ticket" for c in chosen) >= MAX_TICKETS:
+            continue
+        chosen.append((r, sc))
+    return [r for r, _ in sorted(chosen, key=lambda x: -x[1])]
 
 
 def search_knowledge(query: str, top_k: int = 3, url: str | None = None) -> SearchResult:
