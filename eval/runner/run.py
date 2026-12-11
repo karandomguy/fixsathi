@@ -2,7 +2,8 @@
 
 Plays every recording listed in eval/questions.csv to the agent over the WebSocket, as if
 spoken in real time (16 kHz PCM16, 40 ms chunks), and scores:
-  - top3_hit:   the expected source (manual section or ticket id) is in the first 3 `source` events
+  - top3_hit:   one of the acceptable sources ('|'-separated manual sections or ticket ids) is in the
+                first 3 `source` events; blank for tool-only questions (empty expected_source)
   - right_tool: the expected tool was called (seen via source / step / test_result /
                 action_proposed / escalated events)
   - first_audio_ms: from the agent's `latency` event; if none, measured here
@@ -46,7 +47,7 @@ class Outcome:
     qid: str
     language: str
     noise: str
-    top3_hit: bool = False
+    top3_hit: bool | None = False          # None: tool-only question, no document expected
     right_tool: bool = False
     first_audio_ms: int | None = None
     tools: list[str] = field(default_factory=list)
@@ -58,6 +59,12 @@ class Outcome:
 def source_matches(expected: str, section: str) -> bool:
     e, s = expected.strip().lower(), section.strip().lower()
     return bool(e) and (e == s or e in s or s in e)
+
+
+def acceptable(expected_source: str) -> list[str]:
+    """expected_source may list several acceptable answers, separated by '|' (as a company's
+    senior engineers would grade). Empty = a tool-only question (stock check, escalation)."""
+    return [x.strip() for x in (expected_source or "").split("|") if x.strip()]
 
 
 def tools_from_events(events: list[dict]) -> list[str]:
@@ -73,7 +80,8 @@ def tools_from_events(events: list[dict]) -> list[str]:
 def score(o: Outcome, expected_source: str, expected_tool: str, client_first_audio_ms: float | None) -> Outcome:
     sources = [e for e in o.events if e.get("type") == "source"][:3]
     o.sections = [s.get("section", "") for s in sources]
-    o.top3_hit = any(source_matches(expected_source, sec) for sec in o.sections)
+    answers = acceptable(expected_source)
+    o.top3_hit = (any(source_matches(a, sec) for a in answers for sec in o.sections) if answers else None)
     o.tools = tools_from_events(o.events)
     o.right_tool = expected_tool in o.tools
     lat = next((e for e in o.events if e.get("type") == "latency"), None)
@@ -176,7 +184,7 @@ def summarise(results: list[Outcome]) -> str:
         lat = sorted(r.first_audio_ms for r in ok if r.first_audio_ms is not None)
         p50 = f"{statistics.median(lat):.0f}" if lat else "-"
         p95 = f"{lat[min(len(lat) - 1, int(round(0.95 * (len(lat) - 1))))]:.0f}" if lat else "-"
-        lines.append(f"{lang:<10} {noise:<6} {len(rs):>3} {pct([r.top3_hit for r in ok]):>13} "
+        lines.append(f"{lang:<10} {noise:<6} {len(rs):>3} {pct([r.top3_hit for r in ok if r.top3_hit is not None]):>13} "
                      f"{pct([r.right_tool for r in ok]):>11} {p50:>7} {p95:>7} {len(rs) - len(ok):>6}")
     return "\n".join(lines)
 
@@ -198,7 +206,7 @@ async def run(args: argparse.Namespace) -> list[Outcome]:
                 continue
             o = await ask(args.url, wav, row, noise, args.job, args.speed, args.silence_ms,
                           args.idle_s, args.turn_timeout)
-            mark = "ERR " + o.error if o.error else f"top3={'Y' if o.top3_hit else 'n'} tool={'Y' if o.right_tool else 'n'} first_audio={o.first_audio_ms}"
+            mark = "ERR " + o.error if o.error else f"top3={'-' if o.top3_hit is None else 'Y' if o.top3_hit else 'n'} tool={'Y' if o.right_tool else 'n'} first_audio={o.first_audio_ms}"
             print(f"{o.qid:<5} {o.language:<6} {noise:<6} {mark}  tools={o.tools}")
             results.append(o)
 
@@ -207,7 +215,7 @@ async def run(args: argparse.Namespace) -> list[Outcome]:
         w = csv.writer(f)
         w.writerow(["qid", "language", "noise", "top3_hit", "right_tool", "first_audio_ms"])
         for r in results:
-            w.writerow([r.qid, r.language, r.noise, int(r.top3_hit), int(r.right_tool),
+            w.writerow([r.qid, r.language, r.noise, "" if r.top3_hit is None else int(r.top3_hit), int(r.right_tool),
                         "" if r.first_audio_ms is None else r.first_audio_ms])
     with open(Path(args.out).with_name("results_detail.jsonl"), "w", encoding="utf-8") as f:
         for r in results:

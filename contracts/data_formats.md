@@ -43,7 +43,9 @@ q01,hi-IN,"1.5 ton AC ka outdoor fan nahi chal raha, compressor chal raha hai",T
 ```
 - `language`: `hi-IN` (Hinglish), `ta-IN` (Tanglish), `en-IN`. Target 20 / 10 / 10.
 - Tanglish recorded by a native Tamil speaker.
-- `expected_source`: the manual `section` or the `ticket_id` that answers it.
+- `expected_source`: every acceptable answer, `|`-separated: manual `section` names, bulletin
+  sections or `ticket_id`s (a match is either name containing the other, ignoring case). Empty for
+  tool-only questions (a stock check, an escalation request): those are scored on the tool only.
 - `expected_tool`: the first tool the agent should call.
 
 ## eval/questions/<qid>_<noise>.wav

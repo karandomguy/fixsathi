@@ -75,6 +75,7 @@ def test_eval_helpers():
     assert hit("T-118", [{"section": "T-118"}])
     assert hit("7. Electrical checks", [{"section": "7. Electrical checks (part 2)"}])
     assert not hit("T-118", [{"section": "T-119"}])
+    assert hit("Field maintenance: X|T-103", [{"section": "T-103"}])
     assert suggest_threshold([0.8] * 9 + [0.7], [0.4, 0.5]) == 0.65   # (10th pct 0.8 + max off 0.5) / 2
 
 

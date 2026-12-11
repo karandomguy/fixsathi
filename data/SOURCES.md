@@ -19,7 +19,7 @@ page numbers ("Troubleshooting 13") are in brackets.
 | Unit type | Fixed speed (on/off). Outdoor fan is an AC motor with a **run capacitor** ("Capacitor of fan motor", outdoor disassembly p.100-101) |
 | Refrigerant | R32; full "Information servicing (For flammable materials)" section (p.7-12) |
 | Error code for this fault | **None for the demo.** `EC 07` "outdoor fan speed outside the normal range" exists only "for some models" (p.125); the demo uses no code. |
-| Troubleshooting section for "outdoor fan does not run" | Troubleshooting **5.2 Field maintenance** table (p.135, [Troubleshooting 13]): row **"Condenser (Outdoor) fan will not start"**. Its causes include "Shorted or open capacitor" with remedy **"Check capacitor with tester"**, plus "Shorted or grounded fan motor" -> "Check resistance with multimeter", "Faulty magnetic contactor for fan", "Loose connections", "Low voltage". |
+| Troubleshooting section for "outdoor fan does not run" | Troubleshooting **5.2 Field maintenance** table (p.135, [Troubleshooting 13]): row **"Condenser (Outdoor) fan will not start"**. The stars in that row (checked against the rendered page) mark 5 causes: "Shorted or broken wires" -> "Test circuits with tester", "Faulty thermostat / room temperature sensor" -> "Test continuity of thermostat / sensor & wiring", **"Shorted or open capacitor" -> "Check capacitor with tester"**, "Faulty magnetic contactor for fan" -> "Test continuity of coil & contacts", "Shorted or grounded fan motor" -> "Check resistance with multimeter". (Loose connections and low voltage are NOT marked for this row.) The ingest builds one chunk per row from these stars (backend/knowledge/fault_tables.py). |
 | Test order the demo follows | 1. Safety: power off, discharge capacitors (Troubleshooting 1 Safety Caution, p.124). 2. Rotate the fan by hand (does it turn easily?) (7.4, p.142). 3. **Check fan capacitor with tester** (p.135). 4. Fan motor winding resistance (8.2 Fan Motor Check, p.150). 5. Supply / contactor / connections. The manual's table lists causes, not a strict order; this order is cheapest-and-safest first, as in `data/bulletin.md`. |
 | Fan capacitor rating (uF) | **Not printed in the manual text.** It is on the capacitor's own label (and possibly the wiring-diagram image). Demo keeps **2.5 uF** as the rated value, said as "rated value on the label". |
 | Fan motor winding resistance | Table in 8.2 Fan Motor Check (p.150), by motor model: Black-Red main 68-450 ohm, Blue-Black aux 53-470 ohm. The manual does not say which motor the 18k unit uses. |
@@ -38,5 +38,7 @@ page numbers ("Troubleshooting 13") are in brackets.
   9 capacitor (T-101..T-108, T-118), 3 motor (T-109..T-111), 3 supply/contactor/PCB (T-112..T-114).
 - `db/seed/*.csv`: mock job cards and stock (job 4821, van "Ravi" with 2 x CAP-2.5).
 - `eval/questions.csv`: 40 questions (20 Hinglish, 10 Tanglish, 10 English) written by us.
-  Expected sources are manual section names above, the bulletin, or ticket ids.
+  `expected_source` lists every acceptable answer, separated by `|` (manual section names, bulletin
+  sections or ticket ids), as a company's senior engineers would grade; empty for tool-only
+  questions (stock check, escalation), which are scored on the tool only.
   Tanglish rows must be checked and recorded by a native Tamil speaker.

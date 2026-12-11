@@ -34,9 +34,10 @@ OFF_TOPIC = [
 
 
 def hit(expected: str, chunks: list[dict]) -> bool:
-    """Same rule as the voice eval (eval/runner/run.py): either name contains the other."""
-    e = expected.strip().lower()
-    return bool(e) and any(e in c["section"].lower() or c["section"].lower() in e for c in chunks)
+    """Same rule as the voice eval (eval/runner/run.py): one of the '|'-separated acceptable answers
+    and a returned section contain each other."""
+    answers = [a.strip().lower() for a in expected.split("|") if a.strip()]
+    return any(a in c["section"].lower() or c["section"].lower() in a for a in answers for c in chunks)
 
 
 def suggest_threshold(answerable: list[float], off_topic: list[float]) -> float:
@@ -54,8 +55,8 @@ def main(path: Path = ROOT / "eval" / "questions.csv") -> None:
     by_lang: dict[str, list[bool]] = defaultdict(list)
     answerable = []
     misses = []
-    tool_only = [r for r in rows if r.get("expected_tool") == "escalate_to_senior"]
-    rows = [r for r in rows if r.get("expected_tool") != "escalate_to_senior"]
+    tool_only = [r for r in rows if not r["expected_source"].strip()]
+    rows = [r for r in rows if r["expected_source"].strip()]
     for r in rows:
         res = search_knowledge(r["text"], top_k=3)
         ok = hit(r["expected_source"], res["chunks"])
@@ -73,8 +74,8 @@ def main(path: Path = ROOT / "eval" / "questions.csv") -> None:
         print(f"{lang:10} {len(v):9d} {100 * sum(v) / len(v):9.0f}%")
     print(f"{'all':10} {len(total):9d} {100 * sum(total) / max(1, len(total)):9.0f}%")
     if tool_only:
-        print(f"(not counted: {len(tool_only)} escalation questions {[r['qid'] for r in tool_only]}; "
-              "they test the escalate tool in the voice eval, not a document match)")
+        print(f"(not counted: {len(tool_only)} tool-only questions {[r['qid'] for r in tool_only]}; "
+              "no document is the answer, the voice eval checks their tool)")
     print("\nTop score spread")
     q = sorted(answerable)
     print(f"  answerable questions: min {q[0]:.2f}  10th pct {q[len(q) // 10]:.2f}  "

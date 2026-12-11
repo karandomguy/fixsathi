@@ -95,3 +95,14 @@ def test_full_run_against_a_fake_agent(tmp_path):
     assert rows[0]["top3_hit"] == "1" and rows[1]["top3_hit"] == "0"
     table = runner.summarise(results)
     assert "Hinglish" in table and "Tanglish" in table and "ALL" in table
+
+
+def test_several_acceptable_answers_and_tool_only_questions():
+    assert runner.acceptable("T-118|Field maintenance: X") == ["T-118", "Field maintenance: X"]
+    assert runner.acceptable("") == []
+    o = runner.Outcome(qid="q", language="hi-IN", noise="clean")
+    o.events = [{"type": "source", "section": "T-103"}]
+    assert runner.score(o, "Field maintenance: X|T-103", "search_knowledge", None).top3_hit is True
+    o2 = runner.Outcome(qid="q", language="hi-IN", noise="clean")
+    o2.events = [{"type": "action_proposed", "tool": "escalate_to_senior"}]
+    assert runner.score(o2, "", "escalate_to_senior", None).top3_hit is None    # tool-only: not scored on source
