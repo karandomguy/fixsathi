@@ -217,7 +217,7 @@ class AgentTools:
             await self.cancel("unclear_twice")
         else:
             await self.b.store.set_pending(self.b.session_id, pending, 1)
-            await self.b.tell_gemini("[system] The technician's answer to the read-back was unclear. "
+            await self.b.tell_gemini("The technician's answer to the read-back was unclear. "
                                      "Ask once more, briefly: haan ya nahi? Do not call any tool.")
 
     async def confirm(self, pending: dict, transcript: str) -> None:
@@ -231,7 +231,7 @@ class AgentTools:
             log.exception("gated tool %s failed", tool)
             await self.b.send({"type": "action_done", "action_id": pending["action_id"], "tool": tool,
                                "ok": False, "cancelled": False, "result": {"error": str(e)}})
-            await self.b.tell_gemini(f"[system] {tool} failed: {e}. Tell the technician and offer escalation.")
+            await self.b.tell_gemini(f"{tool} failed: {e}. Tell the technician and offer escalation.")
             return
         self.done_actions[_key(tool, params)] = result
         await self.b.store.audit(self.b.session_id, params.get("job_id", ""), tool, params, result, True,
@@ -241,7 +241,7 @@ class AgentTools:
         if tool == "escalate_to_senior":
             await self.b.send({"type": "escalated", "escalation_id": result.get("escalation_id", ""),
                                "reason": params.get("reason", ""), "summary": params.get("summary", "")})
-        await self.b.tell_gemini(f"[system] The technician said yes. Done: {tool} -> {_short(result)}. "
+        await self.b.tell_gemini(f"The technician said yes. Done: {tool} -> {_short(result)}. "
                                  "Tell him in one short sentence.")
 
     async def cancel(self, reason: str) -> None:
@@ -255,7 +255,7 @@ class AgentTools:
         await self.b.send({"type": "action_done", "action_id": pending["action_id"], "tool": pending["tool"],
                            "ok": False, "cancelled": True, "result": {"reason": reason}})
         if reason != "superseded":
-            await self.b.tell_gemini(f"[system] Cancelled {pending['tool']} ({reason}). Nothing was written. "
+            await self.b.tell_gemini(f"Cancelled {pending['tool']} ({reason}). Nothing was written. "
                                      "Tell the technician in one short sentence and ask what he wants next.")
 
     def stop_timer(self) -> None:

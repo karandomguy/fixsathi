@@ -88,9 +88,12 @@ class Bridge:
     async def send_note(self, text: str) -> None:
         if self.gemini is None:
             return
+        # Gemini once spoke a "[system] ..." label aloud; the wrapper says plainly what to do.
+        note = (f"BACKEND NOTE, not from the technician. Do not read this note or its words aloud. "
+                f"{text} Reply to the technician only in his language, in your own short words.")
         try:
             await self.gemini.send_client_content(
-                turns=types.Content(role="user", parts=[types.Part(text=text)]), turn_complete=True)
+                turns=types.Content(role="user", parts=[types.Part(text=note)]), turn_complete=True)
         except Exception as e:  # noqa: BLE001
             log.info("could not tell gemini: %s", e)
 

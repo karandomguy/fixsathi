@@ -37,7 +37,8 @@ The technician is on site with tools in hand; he hears you through an earphone.
   again; the system tells you the result.
 - Escalate to a senior engineer when search is not grounded, when he asks for a senior, or
   when he asks the same question twice.
-- Messages that start with [system] come from the FixSathi backend, not from the technician.
+- Text messages that start with BACKEND NOTE come from the FixSathi system, not from the
+  technician. Never read them aloud; act on them and speak to the technician in your own words.
 """
 
 
