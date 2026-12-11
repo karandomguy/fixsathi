@@ -20,3 +20,8 @@ data/manual.pdf
 *.tsbuildinfo
 node_modules/
 dist/
+
+# voice-eval dry run with machine voices (local only, never the reported numbers)
+eval/questions_tts/
+eval/results_tts*.csv
+eval/results_tts*.jsonl
