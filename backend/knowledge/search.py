@@ -111,13 +111,19 @@ def search_knowledge(query: str, top_k: int = 3, url: str | None = None) -> Sear
     """Search manuals, bulletins and past tickets. Works for Hinglish/Tanglish queries."""
     import numpy as np
     top_k = max(1, min(int(top_k or 3), 10))
+    import logging
+    import time
+    t0 = time.perf_counter()
     q = np.array(get_embedder().embed([query], "RETRIEVAL_QUERY")[0], dtype=np.float32)
+    t1 = time.perf_counter()
     with connect(url) as conn:
         rows = conn.execute(
             "SELECT source_type, title, section, text, 1 - (embedding <=> %s) AS score "
             "FROM chunks ORDER BY embedding <=> %s LIMIT %s", (q, q, CANDIDATES)).fetchall()
         stats = _keyword_stats(conn)
     picked = _pick(_rank(query, rows, stats), top_k)
+    logging.getLogger("fixsathi.search").info("search timing: embed %.0f ms, database + ranking %.0f ms",
+                                              (t1 - t0) * 1000, (time.perf_counter() - t1) * 1000)
     chunks = [Chunk(source_type=r[0], title=r[1], section=r[2], text=r[3], score=round(float(r[4]), 4))
               for r in picked]
     # grounded uses the plain cosine score of the best chunk (the threshold was set on cosine)

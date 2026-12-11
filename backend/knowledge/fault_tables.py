@@ -84,10 +84,21 @@ def _rows(page, cols: list[dict]) -> dict[str, list[dict]]:
     return rows
 
 
-FIELD_WORDS = [            # the manual's wording -> how technicians say it (search only)
-    (r"condenser \(outdoor\) fan", "outdoor unit fan, outside fan"),
-    (r"evaporator \(indoor\) fan", "indoor unit fan, blower"),
-    (r"will not start", "not running, not working, does not spin, stopped"),
+# How technicians describe each row (search only; the manual's wording stays the section name).
+# Specific rows first: real run 1 showed "compressor running, outdoor fan not" landing on the
+# neighbouring row "Compressor and condenser (outdoor) fan will not start".
+ROW_WORDS = [
+    (r"^condenser \(outdoor\) fan will not start",
+     "compressor is running but the outdoor unit fan is not running or not spinning; outside fan "
+     "stopped, outdoor fan dead, not cooling, hot air not thrown out"),
+    (r"^compressor and condenser \(outdoor\) fan will not start",
+     "compressor and outdoor fan both not running, whole outdoor unit dead while the indoor unit runs"),
+    (r"^compressor will not start but fans run",
+     "compressor not starting or humming, fans running, no cooling"),
+    (r"^evaporator \(indoor\) fan will not start", "indoor fan or blower not running, no air from the indoor unit"),
+]
+GENERIC_WORDS = [
+    (r"will not start", "not running, not working"),
     (r"insufficient cooling", "cooling is low, not cooling enough"),
     (r"too cool", "room too cold, overcooling"),
     (r"short-cycles|shortly stops|starts up and stops frequently", "trips, keeps switching on and off"),
@@ -96,8 +107,11 @@ FIELD_WORDS = [            # the manual's wording -> how technicians say it (sea
 
 
 def field_words(symptom: str) -> str:
-    s = symptom.lower()
-    return "; ".join(words for pat, words in FIELD_WORDS if re.search(pat, s))
+    s = symptom.lower().strip()
+    for pat, words in ROW_WORDS:
+        if re.search(pat, s):
+            return words
+    return "; ".join(words for pat, words in GENERIC_WORDS if re.search(pat, s))
 
 
 def fault_table_chunks(pdf_path: Path) -> tuple[list[tuple[str, str]], set[int]]:

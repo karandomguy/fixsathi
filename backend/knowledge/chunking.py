@@ -91,6 +91,9 @@ def read_pdf_pages(path: Path) -> list[str]:
 
 
 def manual_title(path: Path) -> str:
+    import os
+    if os.getenv("MANUAL_TITLE"):          # e.g. "Midea XTREME ONOFF R32 service manual"
+        return os.environ["MANUAL_TITLE"]
     try:
         from pypdf import PdfReader
         meta = PdfReader(str(path)).metadata
