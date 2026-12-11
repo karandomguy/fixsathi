@@ -1,0 +1,47 @@
+"""Card A2: the pure rules from contracts/gates.md."""
+import pytest
+
+from backend.agent.gates import classify_reply, readback, safety_steps
+
+
+@pytest.mark.parametrize("text", ["haan", "Haan ji", "theek hai, kar do", "ok", "yes please", "हाँ", "जी हाँ",
+                                  "ठीक है", "சரி", "ஆமாம்", "chalega", "aama podu", "Haan."])
+def test_yes(text):
+    assert classify_reply(text) == "yes"
+
+
+@pytest.mark.parametrize("text", ["nahi", "na", "ruko", "cancel it", "no", "नहीं", "मत करो", "வேண்டாம்",
+                                  "illa", "haan... nahi ruko", "theek hai par abhi mat"])
+def test_no_and_no_wins(text):
+    assert classify_reply(text) == "no"
+
+
+@pytest.mark.parametrize("text", ["hai", "ha", "nokia", "kya bola", "", "   ", "ek minute", "haath dho ke aata hoon"])
+def test_unclear(text):
+    assert classify_reply(text) == "unclear"
+
+
+def test_short_tokens_count_only_alone():
+    assert classify_reply("na") == "no"
+    assert classify_reply("capacitor na ho to") == "unclear"   # "na" inside a sentence is not a no
+    assert classify_reply("ok") == "yes"
+    assert classify_reply("ok wait karo") == "yes"             # "karo" is a whole yes word
+
+
+def test_readback_languages():
+    p = {"job_id": "4821", "part_code": "CAP-2.5", "quantity": 1, "source_location": "Van: Ravi"}
+    assert readback("create_parts_request", p) == "Van: Ravi se 1 CAP-2.5 job 4821 pe chadhaun? Haan ya nahi?"
+    assert "Yes or no" in readback("create_parts_request", p, "en-IN")
+    assert "Aama illa" in readback("escalate_to_senior", {"job_id": "4821"}, "ta-IN")
+    with pytest.raises(ValueError):
+        readback("search_knowledge", {})
+
+
+def test_safety_rule():
+    first = safety_steps("electrical", "R32", safety_sent=False)
+    assert first[0] == "Switch off and isolate power" and "R32 is flammable" in first[-1]
+    assert safety_steps("electrical", "R32", safety_sent=True) == []          # once per session
+    assert safety_steps("check", "R32", safety_sent=False) == []
+    assert safety_steps("refrigerant", "R32", safety_sent=True)[0].startswith("R32")   # every refrigerant step
+    assert "Recover the refrigerant" in safety_steps("refrigerant", "R410A", safety_sent=True)[1]
+    assert len(safety_steps("electrical", "R410A", safety_sent=False)) == 2

@@ -39,12 +39,16 @@ class FakeSession:
         self.script = list(script)
         self.audio_in: list[bytes] = []
         self.tool_responses: list = []
+        self.told: list[str] = []          # system notes the backend sent as text turns
         self.got_audio = asyncio.Event()
 
     async def send_realtime_input(self, audio=None, **_):
         if audio is not None:
             self.audio_in.append(audio.data)
             self.got_audio.set()
+
+    async def send_client_content(self, turns, turn_complete=True):
+        self.told.append(turns.parts[0].text)
 
     async def send_tool_response(self, function_responses):
         self.tool_responses.extend(function_responses)
@@ -76,8 +80,9 @@ class FakeConnector:
         yield s
 
 
-def run(connector, store=None, start=None, actions=()):
-    """Connect, send session_start, run `actions`, collect events until `stop` returns True."""
+def run(connector, store=None, start=None, actions=(), tools=None, timeout_s=None):
+    """Connect, send session_start, run `actions` (test steps), return the events seen."""
+    app.state.actions, app.state.confirm_timeout_s = tools, timeout_s
     app.state.connector = connector
     app.state.store = store or MemoryStore({"4821": JOB})
     events: list = []

@@ -2,7 +2,7 @@
 
 The phone sends 16 kHz PCM frames and JSON events; we forward audio to Gemini and send
 back 24 kHz audio plus the A1 events: session_ready, status, transcript, interrupted, error.
-Tool calls go to `tool_handler` (A2 replaces the default).
+Tool calls, the read-back gate and the safety rule live in backend/agent/tools.py (A2).
 """
 from __future__ import annotations
 
@@ -10,15 +10,15 @@ import asyncio
 import json
 import logging
 import uuid
-from typing import Any, Awaitable, Callable
+from typing import Any, Callable
 
 from fastapi import WebSocket, WebSocketDisconnect
 from google.genai import types
 
-from contracts import tools as T
 from contracts.ws_events import MIC_SAMPLE_RATE_HZ
 from backend.agent.live import Connector
 from backend.agent.store import Store
+from backend.agent.tools import AgentTools
 
 log = logging.getLogger("fixsathi.agent")
 
@@ -26,20 +26,13 @@ START_TIMEOUT_S = 10
 MAX_RECONNECTS = 3
 MIC_MIME = f"audio/pcm;rate={MIC_SAMPLE_RATE_HZ}"
 
-ToolHandler = Callable[["Bridge", types.FunctionCall], Awaitable[dict]]
-
-
-async def default_tool_handler(bridge: "Bridge", fc: types.FunctionCall) -> dict:
-    """A1 placeholder: read tools use the contract stubs; A2 brings gates and real tools."""
-    if fc.name in T.READ_TOOLS:
-        return {"result": T.STUBS[fc.name](**dict(fc.args or {}))}
-    return {"error": f"{fc.name} is not wired yet"}
-
-
 class Bridge:
     def __init__(self, ws: WebSocket, connector: Connector, store: Store,
-                 tool_handler: ToolHandler = default_tool_handler) -> None:
-        self.ws, self.connector, self.store, self.tool_handler = ws, connector, store, tool_handler
+                 actions: dict[str, Callable] | None = None, confirm_timeout_s: float | None = None) -> None:
+        self.ws, self.connector, self.store = ws, connector, store
+        self.lang = "hi-IN"
+        self.tools = AgentTools(self, actions, **({} if confirm_timeout_s is None
+                                                  else {"confirm_timeout_s": confirm_timeout_s}))
         self.session_id = ""
         self.job: dict = {}
         self.handle: str | None = None
@@ -53,6 +46,7 @@ class Bridge:
         self.awaiting_answer = False      # tool result sent; Gemini speaks in a following turn
         self.heard: list[str] = []
         self.said: list[str] = []
+        self.heard_done = False           # technician's part of this turn already finalised
 
     # ------------------------------------------------------------------ sending to the phone
     async def send(self, event: dict) -> None:
@@ -65,6 +59,16 @@ class Bridge:
         if state != self.state:
             self.state = state
             await self.send({"type": "status", "state": state})
+
+    async def tell_gemini(self, text: str) -> None:
+        """A short system note to Gemini as a text turn (gate results, cancellations)."""
+        if self.gemini is None:
+            return
+        try:
+            await self.gemini.send_client_content(
+                turns=types.Content(role="user", parts=[types.Part(text=text)]), turn_complete=True)
+        except Exception as e:  # noqa: BLE001
+            log.info("could not tell gemini: %s", e)
 
     async def send_ready(self) -> None:
         await self.send({"type": "session_ready", "session_id": self.session_id, "resume_handle": self.handle,
@@ -83,6 +87,7 @@ class Bridge:
                 async with self.connector.connect(self.handle, self.job) as gs:
                     self.gemini, failures = gs, 0
                     await self.send_ready()
+                    await self.tools.resume_pending()
                     await self.set_status("paused" if self.paused else "listening")
                     downlink = asyncio.create_task(self.downlink(gs))
                     done, _ = await asyncio.wait({uplink, downlink}, return_when=asyncio.FIRST_COMPLETED)
@@ -107,6 +112,7 @@ class Bridge:
                 self.state = "reconnecting"
                 await self.send({"type": "status", "state": "reconnecting"})
         uplink.cancel()
+        self.tools.stop_timer()
         await self.set_status("ended")
         try:
             await self.ws.close()
@@ -132,6 +138,8 @@ class Bridge:
             await self.send({"type": "error", "code": "job_not_found", "message": f"No job card {job_id}"})
             return False
         self.job = job
+        if msg.get("language_hint") in ("hi-IN", "ta-IN", "en-IN"):
+            self.lang = msg["language_hint"]
         if found:
             self.session_id, self.handle, self.resumed = found["session_id"], handle, True
         else:
@@ -191,7 +199,15 @@ class Bridge:
         if not self.in_turn:
             self.in_turn = True
             self.turn_id = await self.store.next_turn(self.session_id)
-            self.heard, self.said = [], []
+            self.heard, self.said, self.heard_done = [], [], False
+
+    async def finish_technician(self) -> None:
+        """The agent started answering: the technician's words for this turn are final."""
+        if self.in_turn and not self.heard_done:
+            self.heard_done = True
+            text = "".join(self.heard).strip()
+            await self.send_transcript("technician", self.heard, final=True)
+            await self.tools.on_technician_final(text)
 
     async def on_message(self, gs: Any, msg: types.LiveServerMessage) -> bool:
         """Returns True when Gemini asks us to reconnect (go_away)."""
@@ -205,16 +221,18 @@ class Bridge:
             return True
         if msg.tool_call:
             await self.open_turn()
+            await self.finish_technician()
             await self.set_status("thinking")
             responses = []
             for fc in msg.tool_call.function_calls or []:
-                result = await self.tool_handler(self, fc)
+                result = await self.tools.handle(fc)
                 responses.append(types.FunctionResponse(id=fc.id, name=fc.name, response=result))
             await gs.send_tool_response(function_responses=responses)
             self.awaiting_answer = True
         if msg.data:
             self.awaiting_answer = False
             await self.open_turn()
+            await self.finish_technician()
             await self.set_status("speaking")
             await self.ws.send_bytes(msg.data)
         sc = msg.server_content
@@ -226,14 +244,17 @@ class Bridge:
             await self.send_transcript("technician", self.heard, final=False)
         if sc.output_transcription and sc.output_transcription.text:
             await self.open_turn()
+            await self.finish_technician()
             self.said.append(sc.output_transcription.text)
             await self.send_transcript("agent", self.said, final=False)
         if sc.interrupted:
             self.awaiting_answer = False
             await self.send({"type": "interrupted", "turn_id": self.turn_id})
+            await self.tools.on_interrupted()
             await self.close_turn()
         if sc.turn_complete and not self.awaiting_answer:
             await self.close_turn()   # a turn that ends on a tool call stays open for the answer
+            await self.tools.on_agent_turn_complete()
         return False
 
     async def send_transcript(self, speaker: str, parts: list[str], final: bool) -> None:
@@ -244,7 +265,7 @@ class Bridge:
 
     async def close_turn(self) -> None:
         if self.in_turn:
-            await self.send_transcript("technician", self.heard, final=True)
+            await self.finish_technician()
             await self.send_transcript("agent", self.said, final=True)
             self.in_turn = False
         await self.set_status("paused" if self.paused else "listening")

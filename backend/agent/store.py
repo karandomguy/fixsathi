@@ -19,6 +19,12 @@ class Store(Protocol):
     async def find_by_handle(self, handle: str) -> dict | None: ...
     async def save_handle(self, session_id: str, handle: str) -> None: ...
     async def next_turn(self, session_id: str) -> int: ...
+    async def get_state(self, session_id: str) -> dict: ...
+    async def set_safety_sent(self, session_id: str) -> None: ...
+    async def set_pending(self, session_id: str, action: dict | None, unclear_count: int = 0) -> None: ...
+    async def audit(self, session_id: str, job_id: str, tool: str, params: dict, result: dict,
+                    confirmed_by_voice: bool, transcript: str | None) -> None: ...
+    async def has_failed_test(self, session_id: str) -> bool: ...
 
 
 class PgStore:
@@ -59,6 +65,41 @@ class PgStore:
             row = await cur.fetchone()
         return int(row[0]) if row else 0
 
+    async def get_state(self, session_id: str) -> dict:
+        async with await self._conn() as c:
+            cur = await c.execute("SELECT safety_sent, pending_action, unclear_count FROM sessions "
+                                  "WHERE session_id = %s", (session_id,))
+            row = await cur.fetchone()
+        if row is None:
+            return {"safety_sent": False, "pending_action": None, "unclear_count": 0}
+        return {"safety_sent": row[0], "pending_action": row[1], "unclear_count": row[2]}
+
+    async def set_safety_sent(self, session_id: str) -> None:
+        async with await self._conn() as c:
+            await c.execute("UPDATE sessions SET safety_sent = true, updated_at = now() WHERE session_id = %s",
+                            (session_id,))
+
+    async def set_pending(self, session_id: str, action: dict | None, unclear_count: int = 0) -> None:
+        from psycopg.types.json import Jsonb
+        async with await self._conn() as c:
+            await c.execute("UPDATE sessions SET pending_action = %s, unclear_count = %s, updated_at = now() "
+                            "WHERE session_id = %s", (None if action is None else Jsonb(action), unclear_count,
+                                                      session_id))
+
+    async def audit(self, session_id: str, job_id: str, tool: str, params: dict, result: dict,
+                    confirmed_by_voice: bool, transcript: str | None) -> None:
+        from psycopg.types.json import Jsonb
+        async with await self._conn() as c:
+            await c.execute("INSERT INTO audit_log (session_id, job_id, tool, params, result, confirmed_by_voice, "
+                            "confirming_transcript) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                            (session_id, job_id, tool, Jsonb(params), Jsonb(result), confirmed_by_voice, transcript))
+
+    async def has_failed_test(self, session_id: str) -> bool:
+        async with await self._conn() as c:
+            cur = await c.execute("SELECT 1 FROM audit_log WHERE session_id = %s AND tool = 'record_test_result' "
+                                  "AND result->>'verdict' = 'FAIL' LIMIT 1", (session_id,))
+            return await cur.fetchone() is not None
+
 
 class MemoryStore:
     """Same behaviour as PgStore, for tests only."""
@@ -66,13 +107,15 @@ class MemoryStore:
     def __init__(self, jobs: dict[str, dict]) -> None:
         self.jobs = jobs
         self.sessions: dict[str, dict] = {}
+        self.audit_log: list[dict] = []
 
     async def get_job(self, job_id: str) -> dict | None:
         job = self.jobs.get(job_id)
         return None if job is None else {**json.loads(json.dumps(job)), "mock": True}
 
     async def create_session(self, session_id: str, job_id: str) -> None:
-        self.sessions[session_id] = {"job_id": job_id, "resume_handle": None, "turn_counter": 0}
+        self.sessions[session_id] = {"job_id": job_id, "resume_handle": None, "turn_counter": 0,
+                                     "safety_sent": False, "pending_action": None, "unclear_count": 0}
 
     async def find_by_handle(self, handle: str) -> dict | None:
         for sid, s in self.sessions.items():
@@ -86,3 +129,24 @@ class MemoryStore:
     async def next_turn(self, session_id: str) -> int:
         self.sessions[session_id]["turn_counter"] += 1
         return self.sessions[session_id]["turn_counter"]
+
+    async def get_state(self, session_id: str) -> dict:
+        s = self.sessions[session_id]
+        return {"safety_sent": s["safety_sent"], "pending_action": s["pending_action"],
+                "unclear_count": s["unclear_count"]}
+
+    async def set_safety_sent(self, session_id: str) -> None:
+        self.sessions[session_id]["safety_sent"] = True
+
+    async def set_pending(self, session_id: str, action: dict | None, unclear_count: int = 0) -> None:
+        self.sessions[session_id].update(pending_action=action, unclear_count=unclear_count)
+
+    async def audit(self, session_id: str, job_id: str, tool: str, params: dict, result: dict,
+                    confirmed_by_voice: bool, transcript: str | None) -> None:
+        self.audit_log.append({"session_id": session_id, "job_id": job_id, "tool": tool, "params": params,
+                               "result": result, "confirmed_by_voice": confirmed_by_voice,
+                               "confirming_transcript": transcript})
+
+    async def has_failed_test(self, session_id: str) -> bool:
+        return any(a["session_id"] == session_id and a["tool"] == "record_test_result"
+                   and a["result"].get("verdict") == "FAIL" for a in self.audit_log)

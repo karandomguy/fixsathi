@@ -16,6 +16,8 @@ app = FastAPI(title="FixSathi")
 # Tests replace these with fakes; in production they are built on first use.
 app.state.connector = None
 app.state.store = None
+app.state.actions = None            # real tool functions (B, D) plug in here at integration
+app.state.confirm_timeout_s = None  # tests shorten the 30 s read-back timeout
 
 
 def _deps():
@@ -36,4 +38,4 @@ def health() -> dict:
 @app.websocket("/ws/session")
 async def ws_session(ws: WebSocket) -> None:
     connector, store = _deps()
-    await Bridge(ws, connector, store).run()
+    await Bridge(ws, connector, store, app.state.actions, app.state.confirm_timeout_s).run()

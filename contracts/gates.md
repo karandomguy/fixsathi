@@ -72,3 +72,16 @@ The prompt: never propose a part from an error code or a symptom alone. Ask for 
 confirms the cause, cheapest and safest first, in the manual's troubleshooting order. Propose a
 part only after `record_test_result` returns FAIL for it. The scripted run in tests checks that
 no `create_parts_request` happens before a FAIL.
+
+## 5. Backend guards added in A2 (beyond the prompt)
+- **Only a gated call supersedes a pending one.** Read calls (`search_knowledge`, `show_step`,
+  `check_part_stock`, `record_test_result`) while a read-back is pending do not cancel it.
+- **A repeat of the same call is not a second write.** The same tool with the same params
+  while pending gets the read-back again; after it ran on a yes it gets `already_done`.
+- **Test before part is enforced in code.** `create_parts_request` is refused (error
+  "Blocked: no failed test ...") unless this session recorded a FAIL test result.
+- **Writes go to the session's job.** `job_id` from Gemini is replaced with the job of the
+  session before any write.
+- **The agent writes `audit_log`** for every tool write (`record_test_result` with
+  `confirmed_by_voice = false`; gated tools with `true` and the confirming transcript).
+  Feature D's functions do not write `audit_log` themselves.
