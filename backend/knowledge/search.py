@@ -48,36 +48,63 @@ def _group(source_type: str, title: str, section: str) -> str:
     return f"{source_type}:{section}"
 
 
-MIX_WINDOW = 0.08     # a manual or ticket chunk this close to the top score gets a guaranteed slot
+KEYWORD_WEIGHT = 0.06   # tuned offline on the real vectors: stable 0.04-0.12 (scripts/dump_vectors.py)
+CANDIDATES = 60
+STOP = set("a an the is are and or of to in on for with but at by it this that hai hain ka ki ke ko se me "
+           "mein par nahi na kya aur bhi raha rahi rahe ho tha jo pe la le irukku aana illa".split())
+_corpus: dict = {}
 
 
-def _pick(rows: list, top_k: int) -> list:
-    """Top results with variety: the best manual chunk and the best past ticket each get a slot
-    (if close to the top score), the rest by score, never two chunks of one document group.
+def _tokens(s: str) -> list[str]:
+    import re
+    return [t for t in re.findall(r"[a-z]+|\d+(?:\.\d+)?", s.lower()) if t not in STOP and len(t) > 1]
 
-    Second real eval: tickets restate the technician's words, so they outscored the manual's
-    terse fault table, and the top 3 often had no manual entry at all (or no ticket at all).
+
+def _keyword_stats(conn) -> dict:
+    """Word statistics of all chunks (BM25 idf), cached until the chunk count changes."""
+    import math
+    from collections import Counter
+    n = conn.execute("SELECT count(*) FROM chunks").fetchone()[0]
+    if _corpus.get("n") != n:
+        docs = [_tokens(f"{sec} {sec} {text}") for sec, text in
+                conn.execute("SELECT section, text FROM chunks").fetchall()]
+        df = Counter(t for d in docs for t in set(d))
+        _corpus.update(n=n, avg=sum(map(len, docs)) / max(1, n),
+                       idf={t: math.log(1 + (n - k + 0.5) / (k + 0.5)) for t, k in df.items()})
+    return _corpus
+
+
+def _bm25(query_words: set[str], doc: str, stats: dict, k1: float = 1.2, b: float = 0.75) -> float:
+    from collections import Counter
+    words = _tokens(doc)
+    tf, length = Counter(words), len(words)
+    return sum(stats["idf"].get(w, 0) * tf[w] * (k1 + 1) / (tf[w] + k1 * (1 - b + b * length / stats["avg"]))
+               for w in query_words if w in tf)
+
+
+def _rank(query: str, rows: list, stats: dict) -> list:
+    """Hybrid score: cosine plus a small keyword (BM25) boost, normalised over the candidates.
+
+    Real eval: plain vector search 53% top-3 -> hybrid 61%; Hinglish questions keep English
+    words ("outdoor fan", "capacitor") that the boost rewards.
     """
-    distinct, seen = [], set()
-    for r in rows:                                    # rows come best first
+    qw = set(_tokens(query))
+    kw = [_bm25(qw, f"{r[2]} {r[2]} {r[3]}", stats) for r in rows]
+    top_kw = max(kw) or 1.0
+    return sorted(zip(rows, kw), key=lambda x: -(float(x[0][4]) + KEYWORD_WEIGHT * x[1] / top_kw))
+
+
+def _pick(ranked: list, top_k: int) -> list:
+    """Best first, at most one chunk per document group."""
+    chosen, seen = [], set()
+    for r, _ in ranked:
         g = _group(r[0], r[1], r[2])
         if g not in seen:
             seen.add(g)
-            distinct.append(r)
-    if not distinct:
-        return []
-    top = float(distinct[0][4])
-    chosen = []
-    for kind in ("manual", "ticket"):
-        best = next((r for r in distinct if r[0] == kind), None)
-        if best is not None and top - float(best[4]) <= MIX_WINDOW and len(chosen) < top_k:
-            chosen.append(best)
-    for r in distinct:
-        if len(chosen) >= top_k:
-            break
-        if r not in chosen:
             chosen.append(r)
-    return sorted(chosen, key=lambda r: -float(r[4]))
+        if len(chosen) == top_k:
+            break
+    return chosen
 
 
 def search_knowledge(query: str, top_k: int = 3, url: str | None = None) -> SearchResult:
@@ -88,8 +115,11 @@ def search_knowledge(query: str, top_k: int = 3, url: str | None = None) -> Sear
     with connect(url) as conn:
         rows = conn.execute(
             "SELECT source_type, title, section, text, 1 - (embedding <=> %s) AS score "
-            "FROM chunks ORDER BY embedding <=> %s LIMIT %s", (q, q, top_k * 6)).fetchall()
-    picked = _pick(rows, top_k)
+            "FROM chunks ORDER BY embedding <=> %s LIMIT %s", (q, q, CANDIDATES)).fetchall()
+        stats = _keyword_stats(conn)
+    picked = _pick(_rank(query, rows, stats), top_k)
     chunks = [Chunk(source_type=r[0], title=r[1], section=r[2], text=r[3], score=round(float(r[4]), 4))
               for r in picked]
-    return SearchResult(grounded=bool(chunks) and chunks[0]["score"] >= GROUNDED_THRESHOLD, chunks=chunks)
+    # grounded uses the plain cosine score of the best chunk (the threshold was set on cosine)
+    best = max((c["score"] for c in chunks), default=0.0)
+    return SearchResult(grounded=best >= GROUNDED_THRESHOLD, chunks=chunks)

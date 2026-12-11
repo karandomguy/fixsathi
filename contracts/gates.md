@@ -58,7 +58,7 @@ timeout; new tool call while pending; Devanagari "हाँ"; Tamil "சரி".
 
 ## 3. Grounded / escalation rule
 - `search_knowledge` returns `grounded: true` only if the top chunk's score is at or above
-  `GROUNDED_THRESHOLD` (start 0.60; B tunes it on the text-only eval, cross-language scores
+  `GROUNDED_THRESHOLD` (0.66, set on the real text eval: off-topic questions max 0.65; cross-language scores
   run lower).
 - If `grounded` is false, the backend adds to the tool response: "No grounded answer. Do not
   guess. Offer escalation to a senior engineer." Gemini then calls `escalate_to_senior`, and

@@ -78,7 +78,7 @@ class Escalation(TypedDict):
 
 
 # ----------------------------------------------------------------- shared rules
-GROUNDED_THRESHOLD = 0.60        # starting value; B tunes it on the text-only eval
+GROUNDED_THRESHOLD = 0.66        # set on the real eval: off-topic max 0.65, answerable 10th pct 0.69
 TEST_TOLERANCE = 0.10            # a reading outside rated +/-10% is a FAIL
 STEP_KINDS = {"check", "electrical", "refrigerant"}
 
