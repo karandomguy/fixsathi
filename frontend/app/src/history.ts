@@ -71,6 +71,7 @@ export const T: Record<string, { "hi-IN": string; "en-IN": string }> = {
   waiting: { "hi-IN": "Aapka intezaar", "en-IN": "Waiting for you" },
   idleStep: { "hi-IN": "Bolo, kya problem hai?", "en-IN": "What's the problem?" },
   idleHint: { "hi-IN": "Jaise: “outdoor fan nahi chal raha”", "en-IN": "For example: “outdoor fan is not running”" },
+  now: { "hi-IN": "Abhi yeh karo", "en-IN": "Do this now" },
   confirm: { "hi-IN": "Confirm karne ke liye “haan” bolo, cancel ke liye “nahi”.", "en-IN": "Say “yes” to confirm or “no” to cancel." },
   needsOk: { "hi-IN": "Aapka OK chahiye", "en-IN": "Needs your OK" },
   safety: { "hi-IN": "Pehle safety", "en-IN": "Safety first" },

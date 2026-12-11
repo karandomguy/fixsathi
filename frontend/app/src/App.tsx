@@ -4,7 +4,7 @@ import type { AgentEvent } from "./events";
 import { Session, defaultWsUrl } from "./session";
 import { initialState, reduce, safetyVisible, TOOL_LABELS } from "./state";
 import { ScreenAwake } from "./wakelock";
-import { Brand, BrandMark, Icon, humanize, unit } from "./ui";
+import { Brand, BrandMark, Icon, humanize } from "./ui";
 import { eventLine, fetchTimeline, t as tr, type Lang, type TimelineItem } from "./history";
 
 const HISTORY_POLL_MS = 2500;
@@ -51,23 +51,6 @@ const KIND: Record<string, { label: string; icon: string }> = {
   refrigerant: { label: "Refrigerant work", icon: "flame" },
 };
 
-const RESULT_LABELS: Record<string, string> = {
-  request_id: "Request", job_id: "Job", escalation_id: "Escalation", status: "Status",
-  source_location: "From", updated_fields: "Updated",
-};
-
-/** Where the reading sits against the rated value, with the ±10% pass band. */
-function Gauge({ value, rated }: { value: number; rated: number }) {
-  const max = rated * 1.6 || 1;
-  const pct = (v: number) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
-  return (
-    <div className="gauge" aria-hidden="true">
-      <div className="gauge-band" style={{ left: pct(rated * 0.9), width: `calc(${pct(rated * 1.1)} - ${pct(rated * 0.9)})` }} />
-      <div className="gauge-rated" style={{ left: pct(rated) }} />
-      <div className="gauge-value" style={{ left: pct(value) }} />
-    </div>
-  );
-}
 
 export default function App() {
   const jobId = jobFromPath();
@@ -214,33 +197,12 @@ export default function App() {
   const liveLines = s.lines.filter((l) => !savedTexts.has(l.text)).slice(-2);
   const src = s.sources[0];
   const kind = s.step ? KIND[s.step.kind] : null;
-  const t = s.testResult;
   const a = s.action;
-  const actionFirst = a?.phase === "proposed"; // waiting for a spoken yes: show it right under the step
-
-  const actionCard = a && (
-    <section className={`card action ${a.phase}`}>
-      <div className="card-head">
-        <span className="label">{TOOL_LABELS[a.tool] ?? humanize(a.tool)}</span>
-        <span className={`chip ${a.phase}`}>
-          {a.phase === "proposed" ? <><span className="dot" />{tr("needsOk", lang)}</> : a.phase === "done" ? <><Icon name="check" size={14} />Done</> : <><Icon name="x" size={14} />Cancelled</>}
-        </span>
-      </div>
-      {a.readback && <p className="readback">“{a.readback}”</p>}
-      {a.phase === "proposed" && <p className="hint">{tr("confirm", lang)}</p>}
-      {a.phase !== "proposed" && a.result && (
-        <dl className="kv">
-          {Object.entries(a.result).filter(([k]) => k !== "mock").map(([k, v]) => (
-            <div key={k}><dt>{RESULT_LABELS[k] ?? humanize(k)}</dt><dd>{Array.isArray(v) ? v.join(", ") : String(v)}</dd></div>
-          ))}
-          {a.result.mock ? <div><dt>Data</dt><dd><span className="tag">Mock</span></dd></div> : null}
-        </dl>
-      )}
-    </section>
-  );
+  const asking = a?.phase === "proposed";        // waiting for his spoken yes
+  const safety = safetyVisible(s) ? s.safety : null;
 
   return (
-    <main className="app">
+    <main className="app chat">
       <header className="bar">
         <BrandMark size={26} />
         <div className="job">
@@ -248,110 +210,74 @@ export default function App() {
             Job {s.job?.job_id ?? jobId}
             {s.job?.mock && <span className="tag">Mock</span>}
           </div>
-          {s.job && <div className="job-sub">{s.job.appliance} · {s.job.refrigerant}{s.job.customer_area ? ` · ${s.job.customer_area}` : ""}</div>}
+          <div className="job-sub">
+            <span className={`state state-${state}`} role="status">
+              {state === "speaking" ? <span className="bars"><i /><i /><i /></span> : <span className="dot" />}
+              {STATUS_TEXT[state] ? tr(state, lang) : state}
+            </span>
+            {s.job && <span className="job-unit"> · {s.job.appliance}</span>}
+          </div>
         </div>
         <LangSwitch lang={lang} onChange={switchLang} />
       </header>
-      <div className="statusline">
-        <span className={`state state-${state}`} role="status">
-          {state === "speaking" ? <span className="bars"><i /><i /><i /></span> : <span className="dot" />}
-          {STATUS_TEXT[state] ? tr(state, lang) : state}
-        </span>
-      </div>
 
-      {reconnecting && (
-        <div className="notice warn"><Icon name="wifiOff" size={18} />{tr("reconnectNote", lang)}</div>
+      {reconnecting && <div className="slim warn"><Icon name="wifiOff" size={16} />{tr("reconnectNote", lang)}</div>}
+      {s.error && <div className="slim err"><Icon name="x" size={16} />{s.error.message}</div>}
+
+      {s.step && (
+        <div className={`now ${s.step.kind}`}>
+          <span className="now-kind">{kind && <Icon name={kind.icon} size={14} />}{tr("now", lang)}</span>
+          <p className="now-text">{s.step.text}</p>
+          {src && <p className="now-src"><Icon name="doc" size={12} />{src.title} · {src.section}{s.sources.length > 1 ? ` · +${s.sources.length - 1}` : ""}</p>}
+        </div>
       )}
-      {s.error && <div className="notice err"><Icon name="x" size={18} />{s.error.message}</div>}
-
-      <div className="stack">
-        {safetyVisible(s) && s.safety && (
-          <section className="safety">
-            <div className="safety-head">
-              <Icon name="shield" size={20} />
-              <span>{tr("safety", lang)}</span>
-              {s.safety.refrigerant && <span className="safety-ref">{s.safety.refrigerant}</span>}
-            </div>
-            <ol>{s.safety.steps.map((x) => <li key={x}>{x}</li>)}</ol>
-          </section>
-        )}
-
-        <section className={`step ${s.step?.kind ?? "idle"}`}>
-          <div className="step-kind">
-            {kind ? <><Icon name={kind.icon} size={16} />{kind.label}</> : <><Icon name="mic" size={16} />{tr("waiting", lang)}</>}
-          </div>
-          <p className="step-text">{s.step?.text ?? tr("idleStep", lang)}</p>
-          {!s.step && <p className="muted">{tr("idleHint", lang)}</p>}
-        </section>
-
-        {actionFirst && actionCard}
-        {t && (
-          <section className={`card reading ${t.verdict}`}>
-            <div className="card-head">
-              <span className="label">{humanize(t.test)}</span>
-              <span className={`verdict ${t.verdict}`}><Icon name={t.verdict === "PASS" ? "check" : "x"} size={14} />{t.verdict}</span>
-            </div>
-            <div className="reading-row">
-              <span className="reading-value">{t.value}<small>{unit(t.unit)}</small></span>
-              <span className="muted">rated {t.rated_value} {unit(t.unit)}</span>
-            </div>
-            <Gauge value={t.value} rated={t.rated_value} />
-            <div className="card-foot muted small">Pass band ±10% of rated{t.mock && <span className="tag">Mock</span>}</div>
-          </section>
-        )}
-
-        {!actionFirst && actionCard}
-
-        {s.escalated && (
-          <section className="card escalated">
-            <div className="card-head">
-              <span className="label"><Icon name="user" size={16} />Senior engineer notified</span>
-              <code>{s.escalated.escalation_id}</code>
-            </div>
-            <p className="small">{s.escalated.summary}</p>
-          </section>
-        )}
-
-        {src && (
-          <p className="source">
-            <Icon name="doc" size={15} />
-            <span><b>{src.title}</b> · {src.section}</span>
-            {s.sources.length > 1 && <span className="more">+{s.sources.length - 1}</span>}
-          </p>
-        )}
-
-        <section className="history" aria-live="polite">
-          <div className="history-head"><span>{tr("history", lang)}</span><span>{tr("saved", lang)}</span></div>
-          <div className="history-list" ref={historyEnd}>
-            {history.length === 0 && liveLines.length === 0 && <p className="muted small">{tr("empty", lang)}</p>}
-            {history.map((h, i) => {
-              if (h.kind === "message") {
-                return <p key={i} className={`msg ${h.speaker}`}>{h.speaker === "agent" && <b>FixSathi</b>}{h.text}</p>;
-              }
-              const ev = eventLine(h, lang);
-              return ev && <p key={i} className={`ev ${ev.tone}`}><span className="dot" />{ev.text}</p>;
-            })}
-            {liveLines.map((l) => (
-              <p key={l.key + l.text.length} className={`msg ${l.speaker} ${l.final ? "" : "partial"}`}>{l.speaker === "agent" && <b>FixSathi</b>}{l.text}</p>
-            ))}
-          </div>
-        </section>
-      </div>
-
-      <footer className="dock">
-        <div className="metrics">
-          <span><Icon name="clock" size={14} />{s.latency ? <><b>{s.latency.first_audio_ms}</b> ms {tr("reply", lang)}</> : "—"}</span>
-          {s.latency?.p50_ms != null && <span>p50 {s.latency.p50_ms} · p95 {s.latency.p95_ms}</span>}
-          {awake && <span>Screen on</span>}
+      {safety && (
+        <div className="slim safety-strip">
+          <Icon name="shield" size={16} />
+          <span><b>{tr("safety", lang)}{safety.refrigerant ? ` · ${safety.refrigerant}` : ""}:</b> {safety.steps.join(" · ")}</span>
         </div>
-        <div className="controls">
-          <button className="btn secondary" onClick={togglePause} disabled={ended}>
-            <Icon name={paused ? "play" : "pause"} size={20} />{paused ? tr("resume", lang) : tr("pause", lang)}
-          </button>
-          <button className="btn danger" onClick={end} disabled={ended}>
-            <Icon name="stop" size={18} />{tr("end", lang)}
-          </button>
+      )}
+
+      <section className="thread" aria-live="polite" ref={historyEnd}>
+        {history.length === 0 && liveLines.length === 0 && (
+          <div className="thread-empty">
+            <p className="thread-empty-title">{tr("idleStep", lang)}</p>
+            <p className="muted small">{tr("idleHint", lang)}</p>
+          </div>
+        )}
+        {history.map((h, i) => {
+          if (h.kind === "message") {
+            return <p key={i} className={`msg ${h.speaker}`}>{h.speaker === "agent" && <b>FixSathi</b>}{h.text}</p>;
+          }
+          const ev = eventLine(h, lang);
+          return ev && <p key={i} className={`ev ${ev.tone}`}><span className="dot" />{ev.text}</p>;
+        })}
+        {liveLines.map((l) => (
+          <p key={l.key + l.text.length} className={`msg ${l.speaker} ${l.final ? "" : "partial"}`}>{l.speaker === "agent" && <b>FixSathi</b>}{l.text}</p>
+        ))}
+      </section>
+
+      {asking && a && (
+        <div className="ask">
+          <span className="ask-label"><span className="dot" />{TOOL_LABELS[a.tool] ?? humanize(a.tool)} · {tr("needsOk", lang)}</span>
+          {a.readback && <p className="ask-text">“{a.readback}”</p>}
+          <p className="ask-hint">{tr("confirm", lang)}</p>
         </div>
+      )}
+
+      <footer className="dock slim-dock">
+        <span className="metrics">
+          <Icon name="clock" size={14} />
+          {s.latency ? <><b>{(s.latency.first_audio_ms / 1000).toFixed(1)} s</b> {tr("reply", lang)}{s.latency.p50_ms != null && <> · p50 {(s.latency.p50_ms / 1000).toFixed(1)} · p95 {((s.latency.p95_ms ?? 0) / 1000).toFixed(1)}</>}</> : "—"}
+        </span>
+        <span className="dock-btns">
+          <button className="icon-btn" onClick={togglePause} disabled={ended} aria-label={paused ? tr("resume", lang) : tr("pause", lang)}>
+            <Icon name={paused ? "play" : "pause"} size={20} />
+          </button>
+          <button className="icon-btn danger" onClick={end} disabled={ended} aria-label={tr("end", lang)}>
+            <Icon name="stop" size={18} />
+          </button>
+        </span>
       </footer>
     </main>
   );

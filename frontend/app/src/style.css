@@ -301,3 +301,42 @@ a.hub-start { text-decoration: none; }
 .linkish { margin-top: 2px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15px;
   font-weight: 600; cursor: pointer; }
 @media (max-width: 720px) { .role.note { display: none; } }
+
+/* ---------------------------------------------------------------- chat-first live screen */
+.app.chat { height: 100%; min-height: 0; }
+.app.chat .job-sub { display: flex; align-items: center; gap: 2px; }
+.app.chat .job-sub .state { font-size: 12px; }
+.job-unit { overflow: hidden; text-overflow: ellipsis; }
+.slim { display: flex; align-items: flex-start; gap: 8px; margin: 8px 12px 0; padding: 8px 11px; border-radius: 10px;
+  font-size: 13px; line-height: 1.4; }
+.slim svg { flex: none; margin-top: 1px; }
+.slim.warn { color: var(--amber); background: var(--amber-soft); }
+.slim.err { color: var(--red); background: var(--red-soft); }
+.safety-strip { color: #1a1204; background: var(--amber); font-weight: 500; }
+.safety-strip b { font-weight: 700; }
+.now { margin: 8px 12px 0; padding: 9px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line);
+  border-left: 3px solid var(--accent); }
+.now.electrical { border-left-color: var(--amber); }
+.now.refrigerant { border-left-color: var(--red); }
+.now-kind { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--muted); }
+.now-text { margin-top: 2px; font-size: 17px; font-weight: 700; line-height: 1.3; }
+.now-src { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 11.5px; color: var(--faint);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thread { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.thread > :first-child { margin-top: auto; }   /* short chats sit at the bottom, like a messenger */
+.thread-empty { margin: auto; text-align: center; display: flex; flex-direction: column; gap: 6px; padding: 24px 12px; }
+.thread-empty-title { font-size: 22px; font-weight: 700; }
+.ask { margin: 0 12px 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1.5px solid var(--accent); }
+.ask-label { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--accent); }
+.ask-label .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: pulse 1.2s ease-in-out infinite; }
+.ask-text { margin-top: 4px; font-size: 15.5px; font-weight: 600; line-height: 1.38; }
+.ask-hint { margin-top: 3px; font-size: 12.5px; color: var(--muted); }
+.slim-dock { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); }
+.slim-dock .metrics { margin: 0; justify-content: flex-start; display: inline-flex; align-items: center; gap: 5px; }
+.dock-btns { display: inline-flex; gap: 8px; }
+.icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: var(--surface-2); border: 1px solid var(--line-2); color: var(--text); }
+.icon-btn.danger { color: var(--red); border-color: rgba(240, 106, 106, .45); background: transparent; }
+.icon-btn:disabled { opacity: .35; cursor: default; }
