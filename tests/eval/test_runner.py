@@ -88,11 +88,11 @@ def test_full_run_against_a_fake_agent(tmp_path):
     results = asyncio.run(go())
     assert [(r.qid, r.top3_hit, r.right_tool, r.first_audio_ms, r.error) for r in results] == [
         ("q01", True, True, 812, None),
-        ("q02", False, False, 812, None),
+        ("q02", None, False, 812, None),      # escalation question: scored on the tool only
     ]
     rows = list(csv.DictReader(open(tmp_path / "results.csv")))
     assert list(rows[0]) == ["qid", "language", "noise", "top3_hit", "right_tool", "first_audio_ms"]
-    assert rows[0]["top3_hit"] == "1" and rows[1]["top3_hit"] == "0"
+    assert rows[0]["top3_hit"] == "1" and rows[1]["top3_hit"] == ""
     table = runner.summarise(results)
     assert "Hinglish" in table and "Tanglish" in table and "ALL" in table
 
