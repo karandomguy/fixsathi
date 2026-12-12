@@ -11,15 +11,16 @@ built on the **Gemini Live API** on Google Cloud.
 [![Vertex AI](https://img.shields.io/badge/Vertex_AI-us--central1-4285F4?logo=googlecloud&logoColor=white)](#architecture)
 [![Cloud Run](https://img.shields.io/badge/Cloud_Run-deployed-34A853?logo=googlecloud&logoColor=white)](https://fixsathi-sajxyty2ga-uc.a.run.app)
 [![Postgres + pgvector](https://img.shields.io/badge/Cloud_SQL-Postgres_16_+_pgvector-336791?logo=postgresql&logoColor=white)](#the-knowledge-behind-every-answer)
-[![Tests](https://img.shields.io/badge/tests-127_backend_·_6_frontend-43cf8f)](#run-it-yourself)
+[![Tests](https://img.shields.io/badge/tests-139_backend_·_6_frontend-43cf8f)](#run-it-yourself)
+[![Demo video](https://img.shields.io/badge/Demo_video-2_min-FF0000?logo=youtube&logoColor=white)](https://youtu.be/tRZU-x6Lacg)
 
-**[Open the live demo](https://fixsathi-sajxyty2ga-uc.a.run.app)** · [What to try](#try-it-in-two-minutes) · [Measured results](#measured-results) · [Architecture](#architecture) · [Trust by design](#trust-by-design)
+**[Open the live demo](https://fixsathi-sajxyty2ga-uc.a.run.app)** · **[Watch the 2-minute video](https://youtu.be/tRZU-x6Lacg)** · [What to try](#try-it-in-two-minutes) · [Measured results](#measured-results) · [Architecture](#architecture) · [Trust by design](#trust-by-design)
 
 Team **JapaniJasoos** · Build with Google Gemini 2026 · Challenge 1: Voice-Powered Enterprise Knowledge & Decision Agent
 
 <img src="docs/images/split-screen.png" alt="The live demo: the technician's phone and the senior engineer's page side by side on one shared job" width="100%"/>
 
-<sub>The live demo: the technician's phone (middle) and the senior engineer's page (right) working on one shared job.</sub>
+<sub>The live demo: the technician's phone (middle) and the senior engineer's page (right) working on one shared job. <a href="https://youtu.be/tRZU-x6Lacg">Watch it run in the 2-minute video.</a></sub>
 
 </div>
 
