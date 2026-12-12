@@ -338,7 +338,7 @@ scripts/        ingest, Gemini check, deploy
 
 - A spoken acknowledgement the moment a search starts, to make search turns feel instant.
 - Real recordings from technicians in the field, alongside the synthetic test voices.
-- More languages (Kannada, Tamil, Telugu, Bengali), one switch away.
+- More Indian languages (Kannada, Telugu, Marathi, Bengali), one switch away.
 - Connectors for real CRM and inventory systems in place of the mock tables.
 - Learning from each closed job: confirmed fixes become new searchable tickets.
 
